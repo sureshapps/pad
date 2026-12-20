@@ -1,0 +1,2 @@
+- Start the backend with `python backend/server.py --port 8080`.
+- Set the `ADMIN_PASSWORD` environment variable to change the admin password.

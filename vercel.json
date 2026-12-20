@@ -1,0 +1,9 @@
+{
+  "outputDirectory": "aleksandrov-cv-copy",
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "/api/index?route=:path*" }
+  ],
+  "functions": {
+    "api/index.py": { "maxDuration": 15 }
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "apps": [
+    {
+      "id": "your-app",
+      "name": "Your App",
+      "href": "./your-app",
+      "icon": "./_astro/icon.sUQlLoa0_ZkKuSr.webp"
+    },
+    {
+      "id": "fridgea",
+      "name": "Fridgea",
+      "href": "./fridgea",
+      "icon": "./_astro/icon.lt6Rrl_u_18Hbna.webp"
+    },
+    {
+      "id": "fogged",
+      "name": "Fogged",
+      "href": "./fogged",
+      "icon": "./_astro/icon.BpYLWYV1_ZgLria.webp"
+    },
+    {
+      "id": "lights-out",
+      "name": "Lights Out",
+      "href": "./lights-out",
+      "icon": "./_astro/icon.Dg1Yxrq7_Z1o6FOT.webp"
+    },
+    {
+      "id": "pilottestzone",
+      "name": "PilotTestZone",
+      "href": "./pilottestzone",
+      "icon": "./_astro/icon.DHkeUMab_rbUl.webp"
+    },
+    {
+      "id": "whybee",
+      "name": "WhyBee",
+      "href": "./whybee",
+      "icon": "./_astro/icon.BMeLWCyS_Z2oyYC2.webp"
+    },
+    {
+      "id": "growly",
+      "name": "Growly",
+      "href": "./growly",
+      "icon": "./_astro/icon.QsrCyeyv_ZioWgg.webp"
+    },
+    {
+      "id": "cinema-seats",
+      "name": "Cinema Seats",
+      "href": "./cinema-seats",
+      "icon": "./_astro/icon.BQ_SWgs__1xG4wX.webp"
+    }
+  ],
+  "notes": [
+    {
+      "id": "intro",
+      "title": "Hi, I'm Artem 👋",
+      "body": "iOS developer & indie maker. I build apps where the UX has to feel right — from cockpit-grade aviation tools to AI-powered creator software and party games."
+    }
+  ],
+  "background": {
+    "imageUrl": null
+  },
+  "colors": {
+    "background": null,
+    "text": null,
+    "accent": null
+  }
+}
