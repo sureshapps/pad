@@ -59,6 +59,18 @@ DEFAULT_LOCKSCREEN = {"wallpaperUrl": None}
 
 DEFAULT_CLOCK = {"showClock": True, "showDate": True, "hour24": True, "dateStyle": "long"}
 DEFAULT_DOCK = {"items": None}  # None = the page's original dock
+DEFAULT_GENERAL = {
+    "siteName": "aleksandrov.cv",
+    "siteTitle": "Artem Aleksandrov — iOS Developer & Indie Maker",
+    "siteDescription": "Portfolio of Artem Aleksandrov, iOS developer and indie maker shipping SwiftUI apps: Fridgea, Fogged, Lights Out, PilotTestZone, WhyBee, Growly, Cinema Seats.",
+    "siteTag": None,  # comma-separated keywords; empty = no keywords tag
+    "googleTag": None,  # G-XXXX (GA4) or GTM-XXXX; empty = no Google tag
+    "siteUrl": "https://aleksandrov.cv/",
+    "ogImage": "https://aleksandrov.cv/og/home.jpg",
+    "author": "Artem Aleksandrov",
+    "twitterHandle": None,
+    "indexable": True,
+}
 DEFAULT_HOME_WIDGETS = {
     "live": {
         "show": True,
@@ -239,6 +251,7 @@ def load_content():
         "dock": DEFAULT_DOCK,
         "homeWidgets": DEFAULT_HOME_WIDGETS,
         "storePage": DEFAULT_STORE_PAGE,
+        "general": DEFAULT_GENERAL,
     }
     for key, value in defaults.items():
         if key not in data:
@@ -249,6 +262,7 @@ def load_content():
     live = dict(DEFAULT_HOME_WIDGETS["live"])
     live.update({k: v for k, v in (stored.get("live") or {}).items() if k in live})
     data["homeWidgets"] = {"live": live, "notes": {"show": (stored.get("notes") or {}).get("show", True)}}
+    data["general"] = {**DEFAULT_GENERAL, **(data.get("general") or {})}
     return data
 
 
@@ -480,6 +494,33 @@ def clean_store_page(payload):
     }
 
 
+GOOGLE_TAG_RE = re.compile(r"^(G|GTM)-[A-Za-z0-9]{4,20}$")
+TWITTER_RE = re.compile(r"^@[A-Za-z0-9_]{1,15}$")
+
+
+def clean_general(payload):
+    google = clean_text(payload.get("googleTag"), "Google tag", 40, required=False)
+    if google and not GOOGLE_TAG_RE.match(google):
+        raise ValidationError("Google tag must look like G-XXXXXXX or GTM-XXXXXXX")
+    handle = clean_text(payload.get("twitterHandle"), "twitter handle", 20, required=False)
+    if handle and not handle.startswith("@"):
+        handle = "@" + handle
+    if handle and not TWITTER_RE.match(handle):
+        raise ValidationError("twitter handle may only use letters, numbers and _")
+    return {
+        "siteName": clean_text(payload.get("siteName"), "site name", 60),
+        "siteTitle": clean_text(payload.get("siteTitle"), "page title", 120),
+        "siteDescription": clean_text(payload.get("siteDescription"), "site description", 300),
+        "siteTag": clean_text(payload.get("siteTag"), "site tag", 200, required=False),
+        "googleTag": google,
+        "siteUrl": clean_url(payload.get("siteUrl"), "site URL"),
+        "ogImage": clean_url(payload.get("ogImage"), "share image"),
+        "author": clean_text(payload.get("author"), "author", 80, required=False),
+        "twitterHandle": handle,
+        "indexable": clean_bool(payload.get("indexable"), "indexable"),
+    }
+
+
 def find_index(items, item_id):
     for i, item in enumerate(items):
         if item["id"] == item_id:
@@ -640,6 +681,13 @@ class handler(BaseHTTPRequestHandler):
                     data[key] = clean(payload[key] or {})
             save_content(data)
             return self.send_json(200, {k: data[k] for k in allowed})
+
+        if parts == ["general"] and method == "PUT":
+            payload = self.read_json()
+            data = load_content()
+            data["general"] = copy.deepcopy(DEFAULT_GENERAL) if payload.get("reset") else clean_general(payload)
+            save_content(data)
+            return self.send_json(200, data["general"])
 
         if parts == ["colors"] and method == "PUT":
             payload = self.read_json()

@@ -16,6 +16,59 @@
     applyDock(c.dock || {});
     applyHomeWidgets(c.homeWidgets || {});
     applyStorePage(c.storePage || {});
+    applyGeneral(c.general || {});
+  }
+
+  // Page title, search description, share tags and the Google tag.
+  function applyGeneral(g) {
+    if (g.siteTitle) document.title = g.siteTitle;
+    var meta = function (attr, key, value) {
+      if (!value) return;
+      var el = document.head.querySelector("meta[" + attr + '="' + key + '"]');
+      if (!el) {
+        el = document.createElement("meta");
+        el.setAttribute(attr, key);
+        document.head.appendChild(el);
+      }
+      el.setAttribute("content", value);
+    };
+    meta("name", "description", g.siteDescription);
+    meta("name", "keywords", g.siteTag);
+    meta("name", "author", g.author);
+    meta("name", "robots", g.indexable === false ? "noindex, nofollow" : "index, follow, max-image-preview:large");
+    meta("property", "og:title", g.siteTitle);
+    meta("property", "og:description", g.siteDescription);
+    meta("property", "og:site_name", g.siteName);
+    meta("property", "og:url", g.siteUrl);
+    meta("property", "og:image", g.ogImage);
+    meta("name", "twitter:title", g.siteTitle);
+    meta("name", "twitter:description", g.siteDescription);
+    meta("name", "twitter:image", g.ogImage);
+    meta("name", "twitter:site", g.twitterHandle);
+    if (g.siteUrl) {
+      var canonical = document.head.querySelector('link[rel="canonical"]');
+      if (canonical) canonical.setAttribute("href", g.siteUrl);
+    }
+    applyGoogleTag(g.googleTag);
+  }
+
+  // GA4 (G-…) loads gtag.js; Tag Manager (GTM-…) loads its container script. Added once per ID.
+  function applyGoogleTag(id) {
+    if (!id || document.querySelector('script[data-google-tag="' + id + '"]')) return;
+    window.dataLayer = window.dataLayer || [];
+    var s = document.createElement("script");
+    s.async = true;
+    s.setAttribute("data-google-tag", id);
+    if (id.indexOf("GTM-") === 0) {
+      window.dataLayer.push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
+      s.src = "https://www.googletagmanager.com/gtm.js?id=" + encodeURIComponent(id);
+    } else {
+      window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
+      window.gtag("js", new Date());
+      window.gtag("config", id);
+      s.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(id);
+    }
+    document.head.appendChild(s);
   }
 
   // The Fogged App Store page (opens from the Fogged tile or card).

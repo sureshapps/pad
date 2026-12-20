@@ -100,6 +100,7 @@
     <button class="tab" data-tab="widgets">Home widgets</button>
     <button class="tab" data-tab="storepage">Fogged page</button>
     <button class="tab" data-tab="colors">Colors</button>
+    <button class="tab" data-tab="general">General &amp; SEO</button>
   </nav>
 
   <!-- OVERVIEW -->
@@ -364,6 +365,57 @@
       <div id="col-msg" class="err"></div>
     </div>
   </section>
+  <!-- GENERAL & SEO -->
+  <section id="tab-general" class="tabpane hidden">
+    <div class="card wide">
+      <h2 style="margin:0 0 6px;font-size:16px">General</h2>
+      <p class="muted" style="margin:0">Names and text used by the page title, search results and link previews. Leave a field empty only where it says optional.</p>
+      <div class="swatch-row" style="margin-top:14px">
+        <div><label for="g-name">Site name</label><input id="g-name" maxlength="60"></div>
+        <div><label for="g-author">Author (optional)</label><input id="g-author" maxlength="80"></div>
+      </div>
+      <label for="g-title">Page title (browser tab and search result)</label>
+      <input id="g-title" maxlength="120">
+      <label for="g-desc">Site description (search result and link previews)</label>
+      <textarea id="g-desc" maxlength="300" rows="3"></textarea>
+      <label for="g-tag">Site tag / keywords (optional, comma-separated)</label>
+      <input id="g-tag" maxlength="200" placeholder="iOS developer, indie maker, SwiftUI">
+    </div>
+
+    <div class="card">
+      <h2 style="margin:0 0 6px;font-size:16px">Google tag</h2>
+      <p class="muted" style="margin:0">Paste a Google Analytics ID (G-XXXXXXX) or Tag Manager ID (GTM-XXXXXXX). Leave empty to turn tracking off.</p>
+      <label for="g-google">Google tag ID (optional)</label>
+      <input id="g-google" maxlength="40" placeholder="G-XXXXXXXXXX">
+    </div>
+
+    <div class="card">
+      <h2 style="margin:0 0 6px;font-size:16px">Search &amp; sharing</h2>
+      <p class="muted" style="margin:0">Address of the site, and the picture shown when the link is shared.</p>
+      <label for="g-url">Site address (canonical URL)</label>
+      <input id="g-url" maxlength="500" placeholder="https://aleksandrov.cv/">
+      <label for="g-og">Share image URL</label>
+      <input id="g-og" maxlength="500" placeholder="https://… or ./og/home.jpg">
+      <div class="row" style="margin-top:8px">
+        <input type="file" id="g-og-file" accept="image/png,image/jpeg,image/webp,image/gif" class="grow">
+        <button type="button" id="g-og-upload">Upload</button>
+      </div>
+      <label for="g-twitter">X / Twitter handle (optional)</label>
+      <input id="g-twitter" maxlength="20" placeholder="@yourhandle">
+      <label class="row" style="margin-top:12px;color:var(--text)"><input type="checkbox" id="g-index" style="width:auto"> Let search engines list this site</label>
+      <div class="card" style="margin-top:14px;padding:14px">
+        <div class="muted" style="font-size:12px">Search result preview</div>
+        <div id="g-prev-title" style="color:#8ab4f8;font-size:18px;margin-top:4px"></div>
+        <div id="g-prev-url" style="color:#9aa0a6;font-size:13px;margin-top:2px"></div>
+        <div id="g-prev-desc" style="color:var(--muted);font-size:14px;margin-top:4px"></div>
+      </div>
+      <div style="margin-top:14px" class="row">
+        <button class="primary" type="button" id="g-save">Save general &amp; SEO</button>
+        <button type="button" id="g-reset">Reset to original</button>
+      </div>
+      <div id="g-msg" class="err"></div>
+    </div>
+  </section>
 </main>
 
 <script>
@@ -409,7 +461,7 @@
       ? "Storage is not working, so you are seeing the original content and changes cannot be saved yet: " + data.warning
       : "";
     warn.classList.toggle("hidden", !data.warning);
-    renderApps(); renderNotes(); renderBackground(); renderLockscreen(); renderClock(); renderDock(); renderWidgets(); renderStorePage(); renderOverview(); renderColors();
+    renderApps(); renderNotes(); renderBackground(); renderLockscreen(); renderClock(); renderDock(); renderWidgets(); renderStorePage(); renderOverview(); renderColors(); renderGeneral();
   }
 
   function flash(id, text, ok) {
@@ -799,6 +851,47 @@
       flash(msgId, "Saved.", true);
     } catch (err) { handleError(err, msgId); }
   }
+
+  // ---- general & SEO ----
+  function readGeneralForm() {
+    const v = (id) => $(id).value.trim();
+    return {
+      siteName: v("g-name"), siteTitle: v("g-title"), siteDescription: v("g-desc"), siteTag: v("g-tag"),
+      author: v("g-author"), googleTag: v("g-google"), siteUrl: v("g-url"), ogImage: v("g-og"),
+      twitterHandle: v("g-twitter"), indexable: $("g-index").checked,
+    };
+  }
+  function updateSearchPreview() {
+    const g = readGeneralForm();
+    $("g-prev-title").textContent = g.siteTitle || "(page title)";
+    $("g-prev-url").textContent = g.siteUrl || "";
+    $("g-prev-desc").textContent = g.siteDescription || "";
+  }
+  function renderGeneral() {
+    const g = content.general || {};
+    $("g-name").value = g.siteName || "";
+    $("g-title").value = g.siteTitle || "";
+    $("g-desc").value = g.siteDescription || "";
+    $("g-tag").value = g.siteTag || "";
+    $("g-author").value = g.author || "";
+    $("g-google").value = g.googleTag || "";
+    $("g-url").value = g.siteUrl || "";
+    $("g-og").value = g.ogImage || "";
+    $("g-twitter").value = g.twitterHandle || "";
+    $("g-index").checked = g.indexable !== false;
+    updateSearchPreview();
+  }
+  async function saveGeneral(body) {
+    try {
+      await api("PUT", "/api/general", body);
+      await loadContent();
+      flash("g-msg", "Saved.", true);
+    } catch (err) { handleError(err, "g-msg"); }
+  }
+  document.querySelectorAll("#tab-general input, #tab-general textarea").forEach(el => el.addEventListener("input", updateSearchPreview));
+  $("g-save").onclick = () => saveGeneral(readGeneralForm());
+  $("g-reset").onclick = () => saveGeneral({ reset: true });
+  $("g-og-upload").onclick = () => uploadFile("g-og-file", url => { $("g-og").value = url; updateSearchPreview(); flash("g-msg", "Image uploaded. Click Save general & SEO.", true); });
 
   function renderColors() {
     const c = content.colors;
