@@ -55,10 +55,13 @@ MAX_UPLOAD = 4 * 1024 * 1024  # Vercel function request bodies are limited to 4.
 SESSION_TTL = 12 * 3600
 IMAGE_TYPES = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif"}
 
-DEFAULT_LOCKSCREEN = {
-    "wallpaperUrl": None,
-    "widget": {
-        "enabled": True,
+DEFAULT_LOCKSCREEN = {"wallpaperUrl": None}
+
+DEFAULT_CLOCK = {"showClock": True, "showDate": True, "hour24": True, "dateStyle": "long"}
+DEFAULT_DOCK = {"items": None}  # None = the page's original dock
+DEFAULT_HOME_WIDGETS = {
+    "live": {
+        "show": True,
         "appName": "Fogged",
         "version": "1.11.0",
         "status": "Live on the App Store",
@@ -66,20 +69,7 @@ DEFAULT_LOCKSCREEN = {
         "ago": "22h",
         "icon": "./_astro/icon.BpYLWYV1_ZgLria.webp",
     },
-}
-
-DEFAULT_CLOCK = {"showClock": True, "showDate": True, "hour24": True, "dateStyle": "long"}
-DEFAULT_DOCK = {"items": None}  # None = the page's original dock
-DEFAULT_HOME_WIDGETS = {
-    "live": {"show": True},
     "notes": {"show": True},
-    "rings": {
-        "show": True,
-        "ship": {"value": 1, "goal": 4},
-        "code": {"value": 242, "goal": 600},
-        "grow": {"value": 133, "goal": 100},
-    },
-    "screenTime": {"show": True, "total": "8h 58m"},
 }
 
 DEFAULT_CONTENT = json.loads(r'''{
@@ -220,6 +210,12 @@ def load_content():
     for key, value in defaults.items():
         if key not in data:
             data[key] = copy.deepcopy(value)
+    # Drop settings that no longer exist (rings, screen time, lock-screen widget).
+    data["lockscreen"] = {"wallpaperUrl": (data.get("lockscreen") or {}).get("wallpaperUrl")}
+    stored = data.get("homeWidgets") or {}
+    live = dict(DEFAULT_HOME_WIDGETS["live"])
+    live.update({k: v for k, v in (stored.get("live") or {}).items() if k in live})
+    data["homeWidgets"] = {"live": live, "notes": {"show": (stored.get("notes") or {}).get("show", True)}}
     return data
 
 
@@ -348,27 +344,7 @@ def note_from_payload(payload, existing_id=None):
 
 
 def clean_lockscreen(payload):
-    widget = payload.get("widget")
-    if not isinstance(widget, dict):
-        raise ValidationError("widget must be an object")
-    enabled = widget.get("enabled", True)
-    if not isinstance(enabled, bool):
-        raise ValidationError("widget enabled must be true or false")
-    stage = widget.get("stage", 3)
-    if isinstance(stage, bool) or not isinstance(stage, int) or not 0 <= stage <= 3:
-        raise ValidationError("stage must be 0, 1, 2 or 3")
-    return {
-        "wallpaperUrl": clean_url(payload.get("wallpaperUrl"), "wallpaper", required=False),
-        "widget": {
-            "enabled": enabled,
-            "appName": clean_text(widget.get("appName"), "app name", 40),
-            "version": clean_text(widget.get("version"), "version", 20, required=False) or "",
-            "status": clean_text(widget.get("status"), "status", 60),
-            "stage": stage,
-            "ago": clean_text(widget.get("ago"), "time", 10),
-            "icon": clean_url(widget.get("icon"), "widget icon"),
-        },
-    }
+    return {"wallpaperUrl": clean_url(payload.get("wallpaperUrl"), "wallpaper", required=False)}
 
 
 def clean_bool(value, field):
@@ -415,31 +391,29 @@ def clean_dock(payload):
     return {"items": cleaned}
 
 
-def clean_count(value, field):
-    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 9999:
-        raise ValidationError(f"{field} must be a whole number from 0 to 9999")
-    return value
+def clean_live_widget(widget):
+    if not isinstance(widget, dict):
+        raise ValidationError("live widget must be an object")
+    stage = widget.get("stage", 3)
+    if isinstance(stage, bool) or not isinstance(stage, int) or not 0 <= stage <= 3:
+        raise ValidationError("stage must be 0, 1, 2 or 3")
+    return {
+        "show": clean_bool(widget.get("show"), "live widget"),
+        "appName": clean_text(widget.get("appName"), "app name", 40),
+        "version": clean_text(widget.get("version"), "version", 20, required=False) or "",
+        "status": clean_text(widget.get("status"), "status", 60),
+        "stage": stage,
+        "ago": clean_text(widget.get("ago"), "time", 10),
+        "icon": clean_url(widget.get("icon"), "widget icon"),
+    }
 
 
 def clean_home_widgets(payload):
-    rings = payload.get("rings") or {}
-    st = payload.get("screenTime") or {}
-    out = {
-        "live": {"show": clean_bool((payload.get("live") or {}).get("show"), "live widget")},
-        "notes": {"show": clean_bool((payload.get("notes") or {}).get("show"), "notes widget")},
-        "rings": {"show": clean_bool(rings.get("show"), "activity widget")},
-        "screenTime": {
-            "show": clean_bool(st.get("show"), "screen time widget"),
-            "total": clean_text(st.get("total"), "screen time", 20),
-        },
+    notes = payload.get("notes") or {}
+    return {
+        "live": clean_live_widget(payload.get("live")),
+        "notes": {"show": clean_bool(notes.get("show"), "notes widget")},
     }
-    for key in ("ship", "code", "grow"):
-        row = rings.get(key) or {}
-        out["rings"][key] = {
-            "value": clean_count(row.get("value"), f"{key} value"),
-            "goal": clean_count(row.get("goal"), f"{key} goal"),
-        }
-    return out
 
 
 def find_index(items, item_id):

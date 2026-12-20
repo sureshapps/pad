@@ -67,42 +67,26 @@
 
   // Home widgets: show or hide each card, and set the numbers.
   function applyHomeWidgets(h) {
-    var show = function (sel, visible) {
-      document.querySelectorAll(sel).forEach(function (el) { el.style.display = visible ? "" : "none"; });
-    };
-    if (h.live) show(".widget--live", h.live.show);
-    if (h.notes) show(".widget--notes", h.notes.show);
-    if (h.rings) {
-      show(".widget--rings", h.rings.show);
-      var keys = { Ship: "ship", Code: "code", Grow: "grow" };
-      document.querySelectorAll(".widget--rings li").forEach(function (li) {
-        var key = keys[(li.children[0] && li.children[0].textContent || "").trim()];
-        if (!key || !h.rings[key]) return;
-        var b = li.children[1] && li.children[1].querySelector("b");
-        if (!b) return;
-        b.textContent = String(h.rings[key].value);
-        if (b.nextSibling && b.nextSibling.nodeType === 3) b.nextSibling.nodeValue = "/" + h.rings[key].goal;
-      });
-    }
-    if (h.screenTime) {
-      show(".widget--st", h.screenTime.show);
-      var total = document.querySelector(".widget--st .st__main");
-      if (total && h.screenTime.total) total.textContent = h.screenTime.total;
-    }
+    var live = h.live || {};
+    var tile = document.querySelector(".widget--live");
+    if (tile && h.live) tile.style.display = live.show === false ? "none" : "";
+    var notes = document.querySelector(".widget--notes");
+    if (notes && h.notes) notes.style.display = h.notes.show === false ? "none" : "";
+    applyLiveCard(document.querySelector(".widget--live .la"), live);
   }
 
-  // Lock screen: the photo layer (not the home wallpaper or the head overlay) and the app card.
+  // Wallpaper only: the lock screen no longer has its own card.
   function applyLockscreen(ls) {
     var photo = document.querySelector(".wp:not(.wp--home):not(.wp--subject) img");
     if (ls.wallpaperUrl && photo) {
       photo.setAttribute("src", ls.wallpaperUrl);
       photo.removeAttribute("srcset");
     }
-    var w = ls.widget;
-    var card = document.querySelector(".la--lock");
-    if (!w || !card) return;
-    card.style.display = w.enabled ? "" : "none";
+  }
 
+  // The Fogged status card on the home screen.
+  function applyLiveCard(card, w) {
+    if (!card) return;
     var icon = card.querySelector(".la__icon");
     if (icon && w.icon) icon.setAttribute("src", w.icon);
 

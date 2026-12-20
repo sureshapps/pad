@@ -157,34 +157,6 @@
       </div>
       <div id="lock-msg" class="err"></div>
     </div>
-
-    <div class="card">
-      <h2 style="margin:0 0 6px;font-size:16px">Lock screen widget</h2>
-      <p class="muted" style="margin:0">The app card under the clock.</p>
-      <label class="row" style="margin-top:12px;color:var(--text)"><input type="checkbox" id="lw-enabled" style="width:auto"> Show the widget</label>
-      <label for="lw-app">App name</label>
-      <input id="lw-app" maxlength="40">
-      <label for="lw-version">Version</label>
-      <input id="lw-version" maxlength="20">
-      <label for="lw-status">Status line</label>
-      <input id="lw-status" maxlength="60">
-      <label for="lw-stage">Progress</label>
-      <select id="lw-stage" style="width:100%;font:inherit;color:var(--text);background:#0f0f12;border:1px solid var(--line);border-radius:8px;padding:8px 10px">
-        <option value="0">Submitted</option>
-        <option value="1">Waiting</option>
-        <option value="2">In Review</option>
-        <option value="3">Live</option>
-      </select>
-      <label for="lw-ago">Time label (e.g. 22h)</label>
-      <input id="lw-ago" maxlength="10">
-      <label for="lw-icon">Icon URL</label>
-      <input id="lw-icon" maxlength="500">
-      <div style="margin-top:14px" class="row">
-        <button class="primary" type="button" id="lw-save">Save widget</button>
-        <button type="button" id="lw-reset">Reset to original</button>
-      </div>
-      <div id="lw-msg" class="err"></div>
-    </div>
   </section>
 
   <!-- CLOCK & DATE -->
@@ -250,30 +222,34 @@
   <!-- HOME WIDGETS -->
   <section id="tab-widgets" class="tabpane hidden">
     <div class="card">
-      <h2 style="margin:0 0 6px;font-size:16px">Home screen widgets</h2>
-      <p class="muted" style="margin:0">Show or hide each widget, and change its numbers.</p>
-      <label class="row" style="margin-top:12px;color:var(--text)"><input type="checkbox" id="hw-live" style="width:auto"> Show the app status widget (Fogged)</label>
-      <label class="row" style="margin-top:8px;color:var(--text)"><input type="checkbox" id="hw-notes" style="width:auto"> Show the Notes widget</label>
+      <h2 style="margin:0 0 6px;font-size:16px">Fogged status widget</h2>
+      <p class="muted" style="margin:0">The app card at the top of the home screen.</p>
+      <label class="row" style="margin-top:12px;color:var(--text)"><input type="checkbox" id="hw-live" style="width:auto"> Show the widget</label>
+      <label for="hw-app">App name</label>
+      <input id="hw-app" maxlength="40">
+      <label for="hw-version">Version</label>
+      <input id="hw-version" maxlength="20">
+      <label for="hw-status">Status line</label>
+      <input id="hw-status" maxlength="60">
+      <label for="hw-stage">Progress</label>
+      <select id="hw-stage" class="select">
+        <option value="0">Submitted</option>
+        <option value="1">Waiting</option>
+        <option value="2">In Review</option>
+        <option value="3">Live</option>
+      </select>
+      <label for="hw-ago">Time label (e.g. 22h)</label>
+      <input id="hw-ago" maxlength="10">
+      <label for="hw-icon">Icon URL</label>
+      <input id="hw-icon" maxlength="500">
     </div>
     <div class="card">
-      <label class="row" style="color:var(--text);margin-top:0"><input type="checkbox" id="hw-rings" style="width:auto"> <strong>Activity widget (This Week)</strong></label>
-      <div class="swatch-row" style="margin-top:10px">
-        <div><label for="hw-ship-v">Ship: done</label><input type="number" id="hw-ship-v" min="0" max="9999"></div>
-        <div><label for="hw-ship-g">Ship: goal</label><input type="number" id="hw-ship-g" min="0" max="9999"></div>
-        <div><label for="hw-code-v">Code: done</label><input type="number" id="hw-code-v" min="0" max="9999"></div>
-        <div><label for="hw-code-g">Code: goal</label><input type="number" id="hw-code-g" min="0" max="9999"></div>
-        <div><label for="hw-grow-v">Grow: done</label><input type="number" id="hw-grow-v" min="0" max="9999"></div>
-        <div><label for="hw-grow-g">Grow: goal</label><input type="number" id="hw-grow-g" min="0" max="9999"></div>
-      </div>
-    </div>
-    <div class="card">
-      <label class="row" style="color:var(--text);margin-top:0"><input type="checkbox" id="hw-st" style="width:auto"> <strong>Screen Time widget</strong></label>
-      <label for="hw-total">Total time today (e.g. 8h 58m)</label>
-      <input id="hw-total" maxlength="20">
+      <label class="row" style="margin-top:0;color:var(--text)"><input type="checkbox" id="hw-notes" style="width:auto"> Show the Notes widget</label>
     </div>
     <div class="card">
       <div class="row">
         <button class="primary" type="button" id="hw-save">Save widgets</button>
+        <button type="button" id="hw-reset">Reset to original</button>
       </div>
       <div id="hw-msg" class="err"></div>
     </div>
@@ -499,43 +475,18 @@
 
   // ---- colors ----
   // ---- lock screen ----
-  const LOCK_DEFAULT_WIDGET = {
-    enabled: true, appName: "Fogged", version: "1.11.0", status: "Live on the App Store",
-    stage: 3, ago: "22h", icon: "./_astro/icon.BpYLWYV1_ZgLria.webp"
-  };
-
   function renderLockscreen() {
-    const ls = content.lockscreen || { wallpaperUrl: null, widget: LOCK_DEFAULT_WIDGET };
-    const w = ls.widget || LOCK_DEFAULT_WIDGET;
+    const ls = content.lockscreen || { wallpaperUrl: null };
     $("lock-url").value = ls.wallpaperUrl || "";
     const img = $("lock-preview");
     img.removeAttribute("src");
     if (ls.wallpaperUrl) img.src = siteUrl(ls.wallpaperUrl);
     img.style.display = ls.wallpaperUrl ? "block" : "none";
-    $("lw-enabled").checked = !!w.enabled;
-    $("lw-app").value = w.appName || "";
-    $("lw-version").value = w.version || "";
-    $("lw-status").value = w.status || "";
-    $("lw-stage").value = String(w.stage ?? 3);
-    $("lw-ago").value = w.ago || "";
-    $("lw-icon").value = w.icon || "";
   }
 
-  function currentLockWidget() {
-    return {
-      enabled: $("lw-enabled").checked,
-      appName: $("lw-app").value.trim(),
-      version: $("lw-version").value.trim(),
-      status: $("lw-status").value.trim(),
-      stage: parseInt($("lw-stage").value, 10),
-      ago: $("lw-ago").value.trim(),
-      icon: $("lw-icon").value.trim(),
-    };
-  }
-
-  async function saveLockscreen(wallpaperUrl, widget, msgId) {
+  async function saveLockscreen(wallpaperUrl, msgId) {
     try {
-      await api("PUT", "/api/lockscreen", { wallpaperUrl: wallpaperUrl || null, widget });
+      await api("PUT", "/api/lockscreen", { wallpaperUrl: wallpaperUrl || null });
       await loadContent();
       flash(msgId, "Saved.", true);
     } catch (err) { handleError(err, msgId); }
@@ -547,24 +498,11 @@
     $("lock-preview").src = v ? siteUrl(v) : "";
     $("lock-preview").style.display = v ? "block" : "none";
   };
-  $("lock-save").onclick = () => {
-    const w = (content.lockscreen && content.lockscreen.widget) || LOCK_DEFAULT_WIDGET;
-    saveLockscreen($("lock-url").value.trim(), w, "lock-msg");
-  };
+  $("lock-save").onclick = () => saveLockscreen($("lock-url").value.trim(), "lock-msg");
   $("lock-reset").onclick = () => {
-    const w = (content.lockscreen && content.lockscreen.widget) || LOCK_DEFAULT_WIDGET;
     $("lock-url").value = "";
-    saveLockscreen(null, w, "lock-msg");
+    saveLockscreen(null, "lock-msg");
   };
-  $("lw-save").onclick = () => {
-    const url = (content.lockscreen && content.lockscreen.wallpaperUrl) || null;
-    saveLockscreen(url, currentLockWidget(), "lw-msg");
-  };
-  $("lw-reset").onclick = () => {
-    const url = (content.lockscreen && content.lockscreen.wallpaperUrl) || null;
-    saveLockscreen(url, { ...LOCK_DEFAULT_WIDGET }, "lw-msg");
-  };
-
 
   // ---- clock & date ----
   const DATE_FORMATS = {
@@ -656,34 +594,38 @@
   $("dock-original").onclick = () => saveSettings({ dock: { items: null } }, "dock-msg");
 
   // ---- home widgets ----
+  const HOME_LIVE_DEFAULT = {
+    show: true, appName: "Fogged", version: "1.11.0", status: "Live on the App Store",
+    stage: 3, ago: "22h", icon: "./_astro/icon.BpYLWYV1_ZgLria.webp",
+  };
+
   function renderWidgets() {
     const h = content.homeWidgets;
-    $("hw-live").checked = !!h.live.show;
+    const l = h.live;
+    $("hw-live").checked = !!l.show;
+    $("hw-app").value = l.appName || "";
+    $("hw-version").value = l.version || "";
+    $("hw-status").value = l.status || "";
+    $("hw-stage").value = String(l.stage ?? 3);
+    $("hw-ago").value = l.ago || "";
+    $("hw-icon").value = l.icon || "";
     $("hw-notes").checked = !!h.notes.show;
-    $("hw-rings").checked = !!h.rings.show;
-    ["ship", "code", "grow"].forEach(k => {
-      $("hw-" + k + "-v").value = h.rings[k].value;
-      $("hw-" + k + "-g").value = h.rings[k].goal;
-    });
-    $("hw-st").checked = !!h.screenTime.show;
-    $("hw-total").value = h.screenTime.total || "";
   }
-  $("hw-save").onclick = () => {
-    const num = (id) => parseInt($(id).value, 10);
-    saveSettings({
-      homeWidgets: {
-        live: { show: $("hw-live").checked },
-        notes: { show: $("hw-notes").checked },
-        rings: {
-          show: $("hw-rings").checked,
-          ship: { value: num("hw-ship-v"), goal: num("hw-ship-g") },
-          code: { value: num("hw-code-v"), goal: num("hw-code-g") },
-          grow: { value: num("hw-grow-v"), goal: num("hw-grow-g") },
-        },
-        screenTime: { show: $("hw-st").checked, total: $("hw-total").value.trim() },
-      },
-    }, "hw-msg");
-  };
+
+  function saveWidgets(live, msgId) {
+    saveSettings({ homeWidgets: { live, notes: { show: $("hw-notes").checked } } }, msgId);
+  }
+
+  $("hw-save").onclick = () => saveWidgets({
+    show: $("hw-live").checked,
+    appName: $("hw-app").value.trim(),
+    version: $("hw-version").value.trim(),
+    status: $("hw-status").value.trim(),
+    stage: parseInt($("hw-stage").value, 10),
+    ago: $("hw-ago").value.trim(),
+    icon: $("hw-icon").value.trim(),
+  }, "hw-msg");
+  $("hw-reset").onclick = () => saveWidgets({ ...HOME_LIVE_DEFAULT }, "hw-msg");
 
   async function saveSettings(body, msgId) {
     try {
