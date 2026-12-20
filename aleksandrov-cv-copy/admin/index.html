@@ -35,6 +35,7 @@
   input[type=color] { width:64px; height:40px; padding:3px; cursor:pointer; }
   .hidden { display:none !important; }
   .login { max-width:340px; margin:14vh auto 0; }
+  .select { width:100%; font:inherit; color:var(--text); background:#0f0f12; border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
   .preview { width:100%; max-height:220px; object-fit:cover; border-radius:10px; background:#000; margin-top:8px; }
 </style>
 </head>
@@ -63,6 +64,10 @@
     <button class="tab" data-tab="apps">Apps</button>
     <button class="tab" data-tab="notes">Notes</button>
     <button class="tab" data-tab="background">Background</button>
+    <button class="tab" data-tab="lockscreen">Lock screen</button>
+    <button class="tab" data-tab="clock">Clock &amp; date</button>
+    <button class="tab" data-tab="dock">Dock</button>
+    <button class="tab" data-tab="widgets">Home widgets</button>
     <button class="tab" data-tab="colors">Colors</button>
   </nav>
 
@@ -134,6 +139,146 @@
     </div>
   </section>
 
+  <!-- LOCK SCREEN -->
+  <section id="tab-lockscreen" class="tabpane hidden">
+    <div class="card">
+      <h2 style="margin:0 0 6px;font-size:16px">Lock screen wallpaper</h2>
+      <p class="muted" style="margin:0">The photo behind the clock on the lock screen. Leave empty to use the original.</p>
+      <img id="lock-preview" class="preview" alt="">
+      <label for="lock-url">Image URL</label>
+      <input id="lock-url" maxlength="500" placeholder="https://… or leave empty">
+      <div class="row" style="margin-top:8px">
+        <input type="file" id="lock-file" accept="image/png,image/jpeg,image/webp,image/gif" class="grow">
+        <button type="button" id="lock-upload">Upload</button>
+      </div>
+      <div style="margin-top:14px" class="row">
+        <button class="primary" type="button" id="lock-save">Save wallpaper</button>
+        <button type="button" id="lock-reset">Reset to original</button>
+      </div>
+      <div id="lock-msg" class="err"></div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin:0 0 6px;font-size:16px">Lock screen widget</h2>
+      <p class="muted" style="margin:0">The app card under the clock.</p>
+      <label class="row" style="margin-top:12px;color:var(--text)"><input type="checkbox" id="lw-enabled" style="width:auto"> Show the widget</label>
+      <label for="lw-app">App name</label>
+      <input id="lw-app" maxlength="40">
+      <label for="lw-version">Version</label>
+      <input id="lw-version" maxlength="20">
+      <label for="lw-status">Status line</label>
+      <input id="lw-status" maxlength="60">
+      <label for="lw-stage">Progress</label>
+      <select id="lw-stage" style="width:100%;font:inherit;color:var(--text);background:#0f0f12;border:1px solid var(--line);border-radius:8px;padding:8px 10px">
+        <option value="0">Submitted</option>
+        <option value="1">Waiting</option>
+        <option value="2">In Review</option>
+        <option value="3">Live</option>
+      </select>
+      <label for="lw-ago">Time label (e.g. 22h)</label>
+      <input id="lw-ago" maxlength="10">
+      <label for="lw-icon">Icon URL</label>
+      <input id="lw-icon" maxlength="500">
+      <div style="margin-top:14px" class="row">
+        <button class="primary" type="button" id="lw-save">Save widget</button>
+        <button type="button" id="lw-reset">Reset to original</button>
+      </div>
+      <div id="lw-msg" class="err"></div>
+    </div>
+  </section>
+
+  <!-- CLOCK & DATE -->
+  <section id="tab-clock" class="tabpane hidden">
+    <div class="card">
+      <h2 style="margin:0 0 6px;font-size:16px">Clock &amp; date</h2>
+      <p class="muted" style="margin:0">Shown on the lock screen and in the status bar.</p>
+      <label class="row" style="margin-top:12px;color:var(--text)"><input type="checkbox" id="ck-clock" style="width:auto"> Show the time</label>
+      <label class="row" style="margin-top:8px;color:var(--text)"><input type="checkbox" id="ck-date" style="width:auto"> Show the date</label>
+      <label class="row" style="margin-top:8px;color:var(--text)"><input type="checkbox" id="ck-24" style="width:auto"> Use 24-hour time</label>
+      <label for="ck-style">Date style</label>
+      <select id="ck-style" class="select">
+        <option value="long">Sunday 20 December</option>
+        <option value="short">Sun 20 Dec</option>
+        <option value="numeric">20/12/2026</option>
+      </select>
+      <p class="muted" style="margin:12px 0 0">Preview: <span id="ck-preview"></span></p>
+      <div style="margin-top:14px" class="row">
+        <button class="primary" type="button" id="ck-save">Save clock &amp; date</button>
+      </div>
+      <div id="ck-msg" class="err"></div>
+    </div>
+  </section>
+
+  <!-- DOCK -->
+  <section id="tab-dock" class="tabpane hidden">
+    <div class="card">
+      <h2 style="margin:0 0 6px;font-size:16px">Dock apps</h2>
+      <p class="muted" style="margin:0">The row of icons at the bottom of the home screen. Until you save a list here, the page keeps its original dock.</p>
+      <div id="dock-state" class="muted" style="margin-top:10px"></div>
+      <div id="dock-list" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <h2 style="margin:0 0 6px;font-size:16px">Add or edit a dock app</h2>
+      <form id="dock-form">
+        <input type="hidden" id="dock-index">
+        <label for="dock-name">Name</label>
+        <input id="dock-name" maxlength="30" required>
+        <label for="dock-url">Link (https://…, or mailto:name@example.com)</label>
+        <input id="dock-url" maxlength="500" required>
+        <label for="dock-icon">Icon (image URL or upload below)</label>
+        <input id="dock-icon" maxlength="500" required>
+        <div class="row" style="margin-top:8px">
+          <input type="file" id="dock-file" accept="image/png,image/jpeg,image/webp,image/gif" class="grow">
+          <button type="button" id="dock-upload">Upload icon</button>
+        </div>
+        <div style="margin-top:14px" class="row">
+          <button class="primary" type="submit" id="dock-add">Add to dock</button>
+          <button type="button" id="dock-cancel" class="hidden">Cancel edit</button>
+        </div>
+        <div id="dock-form-msg" class="err"></div>
+      </form>
+    </div>
+    <div class="card">
+      <div class="row">
+        <button class="primary" type="button" id="dock-save">Save dock</button>
+        <button type="button" id="dock-original">Use the original dock</button>
+      </div>
+      <div id="dock-msg" class="err"></div>
+    </div>
+  </section>
+
+  <!-- HOME WIDGETS -->
+  <section id="tab-widgets" class="tabpane hidden">
+    <div class="card">
+      <h2 style="margin:0 0 6px;font-size:16px">Home screen widgets</h2>
+      <p class="muted" style="margin:0">Show or hide each widget, and change its numbers.</p>
+      <label class="row" style="margin-top:12px;color:var(--text)"><input type="checkbox" id="hw-live" style="width:auto"> Show the app status widget (Fogged)</label>
+      <label class="row" style="margin-top:8px;color:var(--text)"><input type="checkbox" id="hw-notes" style="width:auto"> Show the Notes widget</label>
+    </div>
+    <div class="card">
+      <label class="row" style="color:var(--text);margin-top:0"><input type="checkbox" id="hw-rings" style="width:auto"> <strong>Activity widget (This Week)</strong></label>
+      <div class="swatch-row" style="margin-top:10px">
+        <div><label for="hw-ship-v">Ship: done</label><input type="number" id="hw-ship-v" min="0" max="9999"></div>
+        <div><label for="hw-ship-g">Ship: goal</label><input type="number" id="hw-ship-g" min="0" max="9999"></div>
+        <div><label for="hw-code-v">Code: done</label><input type="number" id="hw-code-v" min="0" max="9999"></div>
+        <div><label for="hw-code-g">Code: goal</label><input type="number" id="hw-code-g" min="0" max="9999"></div>
+        <div><label for="hw-grow-v">Grow: done</label><input type="number" id="hw-grow-v" min="0" max="9999"></div>
+        <div><label for="hw-grow-g">Grow: goal</label><input type="number" id="hw-grow-g" min="0" max="9999"></div>
+      </div>
+    </div>
+    <div class="card">
+      <label class="row" style="color:var(--text);margin-top:0"><input type="checkbox" id="hw-st" style="width:auto"> <strong>Screen Time widget</strong></label>
+      <label for="hw-total">Total time today (e.g. 8h 58m)</label>
+      <input id="hw-total" maxlength="20">
+    </div>
+    <div class="card">
+      <div class="row">
+        <button class="primary" type="button" id="hw-save">Save widgets</button>
+      </div>
+      <div id="hw-msg" class="err"></div>
+    </div>
+  </section>
+
   <!-- COLORS -->
   <section id="tab-colors" class="tabpane hidden">
     <div class="card">
@@ -195,7 +340,7 @@
       ? "Storage is not working, so you are seeing the original content and changes cannot be saved yet: " + data.warning
       : "";
     warn.classList.toggle("hidden", !data.warning);
-    renderApps(); renderNotes(); renderBackground(); renderColors();
+    renderApps(); renderNotes(); renderBackground(); renderLockscreen(); renderClock(); renderDock(); renderWidgets(); renderColors();
   }
 
   function flash(id, text, ok) {
@@ -353,6 +498,201 @@
   };
 
   // ---- colors ----
+  // ---- lock screen ----
+  const LOCK_DEFAULT_WIDGET = {
+    enabled: true, appName: "Fogged", version: "1.11.0", status: "Live on the App Store",
+    stage: 3, ago: "22h", icon: "./_astro/icon.BpYLWYV1_ZgLria.webp"
+  };
+
+  function renderLockscreen() {
+    const ls = content.lockscreen || { wallpaperUrl: null, widget: LOCK_DEFAULT_WIDGET };
+    const w = ls.widget || LOCK_DEFAULT_WIDGET;
+    $("lock-url").value = ls.wallpaperUrl || "";
+    const img = $("lock-preview");
+    img.removeAttribute("src");
+    if (ls.wallpaperUrl) img.src = siteUrl(ls.wallpaperUrl);
+    img.style.display = ls.wallpaperUrl ? "block" : "none";
+    $("lw-enabled").checked = !!w.enabled;
+    $("lw-app").value = w.appName || "";
+    $("lw-version").value = w.version || "";
+    $("lw-status").value = w.status || "";
+    $("lw-stage").value = String(w.stage ?? 3);
+    $("lw-ago").value = w.ago || "";
+    $("lw-icon").value = w.icon || "";
+  }
+
+  function currentLockWidget() {
+    return {
+      enabled: $("lw-enabled").checked,
+      appName: $("lw-app").value.trim(),
+      version: $("lw-version").value.trim(),
+      status: $("lw-status").value.trim(),
+      stage: parseInt($("lw-stage").value, 10),
+      ago: $("lw-ago").value.trim(),
+      icon: $("lw-icon").value.trim(),
+    };
+  }
+
+  async function saveLockscreen(wallpaperUrl, widget, msgId) {
+    try {
+      await api("PUT", "/api/lockscreen", { wallpaperUrl: wallpaperUrl || null, widget });
+      await loadContent();
+      flash(msgId, "Saved.", true);
+    } catch (err) { handleError(err, msgId); }
+  }
+
+  $("lock-upload").onclick = () => uploadFile("lock-file", url => { $("lock-url").value = url; flash("lock-msg", "Image uploaded. Click Save wallpaper.", true); });
+  $("lock-url").oninput = () => {
+    const v = $("lock-url").value.trim();
+    $("lock-preview").src = v ? siteUrl(v) : "";
+    $("lock-preview").style.display = v ? "block" : "none";
+  };
+  $("lock-save").onclick = () => {
+    const w = (content.lockscreen && content.lockscreen.widget) || LOCK_DEFAULT_WIDGET;
+    saveLockscreen($("lock-url").value.trim(), w, "lock-msg");
+  };
+  $("lock-reset").onclick = () => {
+    const w = (content.lockscreen && content.lockscreen.widget) || LOCK_DEFAULT_WIDGET;
+    $("lock-url").value = "";
+    saveLockscreen(null, w, "lock-msg");
+  };
+  $("lw-save").onclick = () => {
+    const url = (content.lockscreen && content.lockscreen.wallpaperUrl) || null;
+    saveLockscreen(url, currentLockWidget(), "lw-msg");
+  };
+  $("lw-reset").onclick = () => {
+    const url = (content.lockscreen && content.lockscreen.wallpaperUrl) || null;
+    saveLockscreen(url, { ...LOCK_DEFAULT_WIDGET }, "lw-msg");
+  };
+
+
+  // ---- clock & date ----
+  const DATE_FORMATS = {
+    long: { weekday: "long", day: "numeric", month: "long" },
+    short: { weekday: "short", day: "numeric", month: "short" },
+    numeric: { day: "2-digit", month: "2-digit", year: "numeric" },
+  };
+  function formatClockPreview(c) {
+    const now = new Date();
+    const time = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: !c.hour24 });
+    const date = now.toLocaleDateString("en-GB", DATE_FORMATS[c.dateStyle] || DATE_FORMATS.long);
+    return [c.showClock ? time : "", c.showDate ? date : ""].filter(Boolean).join("  ·  ") || "(nothing shown)";
+  }
+  function readClockForm() {
+    return { showClock: $("ck-clock").checked, showDate: $("ck-date").checked, hour24: $("ck-24").checked, dateStyle: $("ck-style").value };
+  }
+  function renderClock() {
+    const c = content.clock || { showClock: true, showDate: true, hour24: true, dateStyle: "long" };
+    $("ck-clock").checked = !!c.showClock;
+    $("ck-date").checked = !!c.showDate;
+    $("ck-24").checked = !!c.hour24;
+    $("ck-style").value = c.dateStyle || "long";
+    $("ck-preview").textContent = formatClockPreview(readClockForm());
+  }
+  ["ck-clock", "ck-date", "ck-24", "ck-style"].forEach(id => $(id).onchange = () => { $("ck-preview").textContent = formatClockPreview(readClockForm()); });
+  $("ck-save").onclick = () => saveSettings({ clock: readClockForm() }, "ck-msg");
+
+  // ---- dock ----
+  let dockDraft = [];
+  function renderDock() {
+    dockDraft = content.dock && content.dock.items ? content.dock.items.map(i => ({ ...i })) : [];
+    drawDock();
+    $("dock-state").textContent = content.dock && content.dock.items
+      ? "Showing your dock list."
+      : "Showing the original dock. Save a list below to replace it.";
+  }
+  function drawDock() {
+    const list = $("dock-list");
+    list.innerHTML = "";
+    if (!dockDraft.length) list.innerHTML = '<p class="muted">No apps yet. Add one below, then click Save dock.</p>';
+    dockDraft.forEach((item, i) => {
+      const row = document.createElement("div");
+      row.className = "list-item";
+      row.innerHTML = `<img class="thumb" alt="" src="${esc(siteUrl(item.icon))}">
+        <div class="grow"><div><strong>${esc(item.name)}</strong></div><div class="muted truncate">${esc(item.url)}</div></div>
+        <button data-act="up">▲</button><button data-act="down">▼</button>
+        <button data-act="edit">Edit</button><button class="danger" data-act="delete">Delete</button>`;
+      row.querySelector('[data-act="up"]').onclick = () => moveDock(i, -1);
+      row.querySelector('[data-act="down"]').onclick = () => moveDock(i, 1);
+      row.querySelector('[data-act="edit"]').onclick = () => editDock(i);
+      row.querySelector('[data-act="delete"]').onclick = () => { dockDraft.splice(i, 1); drawDock(); resetDockForm(); };
+      list.appendChild(row);
+    });
+  }
+  function moveDock(i, dir) {
+    const j = i + dir;
+    if (j < 0 || j >= dockDraft.length) return;
+    [dockDraft[i], dockDraft[j]] = [dockDraft[j], dockDraft[i]];
+    drawDock();
+  }
+  function editDock(i) {
+    const item = dockDraft[i];
+    $("dock-index").value = String(i);
+    $("dock-name").value = item.name;
+    $("dock-url").value = item.url;
+    $("dock-icon").value = item.icon;
+    $("dock-add").textContent = "Save change";
+    $("dock-cancel").classList.remove("hidden");
+  }
+  function resetDockForm() {
+    $("dock-form").reset();
+    $("dock-index").value = "";
+    $("dock-add").textContent = "Add to dock";
+    $("dock-cancel").classList.add("hidden");
+  }
+  $("dock-cancel").onclick = resetDockForm;
+  $("dock-upload").onclick = () => uploadFile("dock-file", url => { $("dock-icon").value = url; flash("dock-form-msg", "Icon uploaded.", true); });
+  $("dock-form").onsubmit = (e) => {
+    e.preventDefault();
+    if (dockDraft.length >= 8 && $("dock-index").value === "") { flash("dock-form-msg", "A dock can hold up to 8 apps.", false); return; }
+    const item = { name: $("dock-name").value.trim(), url: $("dock-url").value.trim(), icon: $("dock-icon").value.trim() };
+    const i = $("dock-index").value;
+    if (i === "") dockDraft.push(item); else dockDraft[Number(i)] = item;
+    drawDock();
+    resetDockForm();
+    flash("dock-msg", "Added to the list. Click Save dock to publish.", true);
+  };
+  $("dock-save").onclick = () => saveSettings({ dock: { items: dockDraft } }, "dock-msg");
+  $("dock-original").onclick = () => saveSettings({ dock: { items: null } }, "dock-msg");
+
+  // ---- home widgets ----
+  function renderWidgets() {
+    const h = content.homeWidgets;
+    $("hw-live").checked = !!h.live.show;
+    $("hw-notes").checked = !!h.notes.show;
+    $("hw-rings").checked = !!h.rings.show;
+    ["ship", "code", "grow"].forEach(k => {
+      $("hw-" + k + "-v").value = h.rings[k].value;
+      $("hw-" + k + "-g").value = h.rings[k].goal;
+    });
+    $("hw-st").checked = !!h.screenTime.show;
+    $("hw-total").value = h.screenTime.total || "";
+  }
+  $("hw-save").onclick = () => {
+    const num = (id) => parseInt($(id).value, 10);
+    saveSettings({
+      homeWidgets: {
+        live: { show: $("hw-live").checked },
+        notes: { show: $("hw-notes").checked },
+        rings: {
+          show: $("hw-rings").checked,
+          ship: { value: num("hw-ship-v"), goal: num("hw-ship-g") },
+          code: { value: num("hw-code-v"), goal: num("hw-code-g") },
+          grow: { value: num("hw-grow-v"), goal: num("hw-grow-g") },
+        },
+        screenTime: { show: $("hw-st").checked, total: $("hw-total").value.trim() },
+      },
+    }, "hw-msg");
+  };
+
+  async function saveSettings(body, msgId) {
+    try {
+      await api("PUT", "/api/settings", body);
+      await loadContent();
+      flash(msgId, "Saved.", true);
+    } catch (err) { handleError(err, msgId); }
+  }
+
   function renderColors() {
     const c = content.colors;
     $("col-bg").value = c.background || "#000000";
@@ -389,7 +729,7 @@
     try {
       const res = await api("POST", "/api/upload", file, file.type);
       done(res.url);
-    } catch (err) { handleError(err, inputId === "app-file" ? "app-msg" : "bg-msg"); }
+    } catch (err) { handleError(err, { "app-file": "app-msg", "lock-file": "lock-msg", "dock-file": "dock-msg" }[inputId] || "bg-msg"); }
   }
 
   function handleError(err, msgId) {
