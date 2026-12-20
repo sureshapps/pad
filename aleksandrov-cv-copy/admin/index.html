@@ -148,6 +148,23 @@
           <button class="primary" type="submit" id="app-save">Add app</button>
           <button type="button" id="app-cancel" class="hidden">Cancel edit</button>
         </div>
+        <h3 style="margin:18px 0 2px;font-size:14px">Pop-up card (opens when the tile is tapped)</h3>
+        <p class="muted" style="margin:0">Leave a field empty to keep the original text.</p>
+        <label for="p-sub">Subtitle</label>
+        <input id="p-sub" maxlength="120">
+        <label for="p-desc">Description</label>
+        <textarea id="p-desc" maxlength="600" rows="4"></textarea>
+        <label for="p-cover">Cover image (URL or upload below)</label>
+        <input id="p-cover" maxlength="500">
+        <div class="row" style="margin-top:8px">
+          <input type="file" id="p-file" accept="image/png,image/jpeg,image/webp,image/gif" class="grow">
+          <button type="button" id="p-upload">Upload cover</button>
+        </div>
+        <label for="p-foot">Footer text (e.g. Web App · example.com)</label>
+        <input id="p-foot" maxlength="120">
+        <label for="p-url">Open button link</label>
+        <input id="p-url" maxlength="500" placeholder="https://…">
+        <label class="row" style="margin-top:8px;color:var(--text)"><input type="checkbox" id="p-inapp" checked style="width:auto"> Open inside the in-house browser</label>
         <div id="app-msg" class="err"></div>
       </form>
     </div>
@@ -503,6 +520,13 @@
     $("app-name").value = app.name;
     $("app-href").value = app.href;
     $("app-icon").value = app.icon;
+    const p = app.popup || {};
+    $("p-sub").value = p.subtitle || "";
+    $("p-desc").value = p.description || "";
+    $("p-cover").value = p.cover || "";
+    $("p-foot").value = p.footText || "";
+    $("p-url").value = p.url || "";
+    $("p-inapp").checked = p.inApp !== false;
     $("app-save").textContent = "Save app";
     $("app-cancel").classList.remove("hidden");
     $("app-name").focus();
@@ -516,11 +540,16 @@
   }
 
   $("app-cancel").onclick = resetAppForm;
+  $("p-upload").onclick = () => uploadFile("p-file", url => { $("p-cover").value = url; flash("app-msg", "Cover uploaded.", true); });
   $("app-upload").onclick = () => uploadFile("app-file", url => { $("app-icon").value = url; flash("app-msg", "Icon uploaded.", true); });
   $("app-form").onsubmit = async (e) => {
     e.preventDefault();
     const id = $("app-id").value;
     const body = { name: $("app-name").value, href: $("app-href").value, icon: $("app-icon").value };
+    body.popup = {
+      subtitle: $("p-sub").value.trim(), description: $("p-desc").value.trim(), cover: $("p-cover").value.trim(),
+      footText: $("p-foot").value.trim(), url: $("p-url").value.trim(), inApp: $("p-inapp").checked,
+    };
     try {
       if (id) await api("PUT", "/api/apps/" + id, body);
       else await api("POST", "/api/apps", body);
@@ -929,7 +958,7 @@
     try {
       const res = await api("POST", "/api/upload", file, file.type);
       done(res.url);
-    } catch (err) { handleError(err, { "app-file": "app-msg", "lock-file": "lock-msg", "dock-file": "dock-msg" }[inputId] || "bg-msg"); }
+    } catch (err) { handleError(err, { "app-file": "app-msg", "p-file": "app-msg", "lock-file": "lock-msg", "dock-file": "dock-msg" }[inputId] || "bg-msg"); }
   }
 
   function handleError(err, msgId) {

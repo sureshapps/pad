@@ -372,6 +372,23 @@ def slugify(name):
     return f"{base}-{uuid.uuid4().hex[:6]}"
 
 
+def clean_popup(payload):
+    """Optional text for the card that opens when a home-screen app is tapped."""
+    if not isinstance(payload, dict):
+        return None
+    popup = {
+        "subtitle": clean_text(payload.get("subtitle"), "subtitle", 120, False),
+        "description": clean_text(payload.get("description"), "description", 600, False),
+        "cover": clean_url(payload.get("cover"), "cover image", False),
+        "footText": clean_text(payload.get("footText"), "footer text", 120, False),
+        "url": clean_url(payload.get("url"), "open link", False),
+        "inApp": payload.get("inApp") is not False,
+    }
+    if not any(popup[k] for k in ("subtitle", "description", "cover", "footText", "url")):
+        return None
+    return popup
+
+
 def app_from_payload(payload, existing_id=None):
     name = clean_text(payload.get("name"), "name", 60)
     return {
@@ -379,6 +396,7 @@ def app_from_payload(payload, existing_id=None):
         "name": name,
         "href": clean_url(payload.get("href"), "link"),
         "icon": clean_url(payload.get("icon"), "icon"),
+        "popup": clean_popup(payload.get("popup")),
     }
 
 
@@ -729,6 +747,8 @@ class handler(BaseHTTPRequestHandler):
             payload = self.read_json()
             existing_id = items[index]["id"]
             item = app_from_payload(payload, existing_id) if is_app else note_from_payload(payload, existing_id)
+            if is_app and "popup" not in payload:
+                item["popup"] = items[index].get("popup")
             items[index] = item
             save_content(data)
             return self.send_json(200, item)

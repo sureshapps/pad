@@ -8,6 +8,7 @@
 
   function apply(c) {
     applyApps(c.apps || []);
+    applyPopups(c.apps || []);
     applyNotes(c.notes || []);
     applyBackground(c.background || {});
     applyColors(c.colors || {});
@@ -156,6 +157,84 @@
     }
     tick();
     setInterval(tick, 1000);
+  }
+
+  // App pop-up cards (opened by tapping a tile): text, cover and the Open link from the admin.
+  function applyPopups(apps) {
+    apps.forEach(function (app) {
+      var p = app.popup;
+      var clip = document.querySelector('.clip[data-clip="' + app.id + '"]');
+      if (!p || !clip) return;
+      var set = function (sel, text) {
+        var el = clip.querySelector(sel);
+        if (el && text) el.textContent = text;
+      };
+      set("h1", app.name);
+      set(".clip__sub", p.subtitle);
+      set(".clip__desc", p.description);
+      set(".clip__foot span", p.footText);
+      if (p.cover) {
+        var img = clip.querySelector(".clip__cover img");
+        if (img) { img.removeAttribute("srcset"); img.src = p.cover; }
+      }
+      var btn = clip.querySelector(".btn-get");
+      if (btn && p.url) {
+        btn.setAttribute("href", p.url);
+        if (p.inApp === false) {
+          btn.setAttribute("target", "_blank");
+          btn.removeAttribute("data-inapp");
+        } else {
+          btn.removeAttribute("target");
+          btn.setAttribute("data-inapp", "1");
+        }
+      }
+    });
+    // Open buttons marked for the in-house browser show the page inside the device.
+    document.addEventListener("click", function (e) {
+      var btn = e.target.closest && e.target.closest('.btn-get[data-inapp="1"]');
+      if (!btn) return;
+      e.preventDefault();
+      var clip = btn.closest(".clip");
+      var title = clip && clip.querySelector("h1") ? clip.querySelector("h1").textContent : "";
+      var close = clip && clip.querySelector("[data-close]");
+      if (close) close.click();
+      openInBrowser(btn.href, title, clip ? clip.parentElement : document.body);
+    }, true);
+  }
+
+  // The in-house browser: a page sheet inside the device with a close button and an "Open" fallback.
+  var browser = null;
+  function openInBrowser(url, title, host) {
+    if (!browser) {
+      var style = document.createElement("style");
+      style.textContent =
+        ".ihb{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;background:#fff;color:#111;font:14px/1.3 -apple-system,system-ui,sans-serif}" +
+        ".ihb[hidden]{display:none}" +
+        ".ihb__bar{display:flex;align-items:center;gap:10px;padding:calc(var(--sb-h,24px) + 8px) 12px 8px;background:#f2f2f7;border-bottom:1px solid #d1d1d6}" +
+        ".ihb__close{border:0;background:none;font-size:20px;line-height:1;padding:4px 6px;cursor:pointer;color:#0a84ff}" +
+        ".ihb__title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}" +
+        ".ihb__ext{color:#0a84ff;text-decoration:none;font-size:13px;white-space:nowrap}" +
+        ".ihb__frame{flex:1;width:100%;border:0;background:#fff}" +
+        ".ihb__note{margin:0;padding:8px 12px;font-size:12px;color:#666;background:#f9f9f9}";
+      document.head.appendChild(style);
+      browser = document.createElement("div");
+      browser.className = "ihb";
+      browser.hidden = true;
+      browser.innerHTML =
+        '<div class="ihb__bar"><button class="ihb__close" type="button" aria-label="Close browser">&#10005;</button>' +
+        '<span class="ihb__title"></span><a class="ihb__ext" target="_blank" rel="noopener">Open &#8599;</a></div>' +
+        '<iframe class="ihb__frame" title="In-house browser" referrerpolicy="strict-origin-when-cross-origin"></iframe>' +
+        '<p class="ihb__note">If the page stays blank, the site does not allow showing inside another page. Tap Open &#8599;.</p>';
+      browser.querySelector(".ihb__close").onclick = function () {
+        browser.hidden = true;
+        browser.querySelector("iframe").src = "about:blank";
+      };
+    }
+    browser.querySelector(".ihb__title").textContent = title;
+    browser.querySelector(".ihb__ext").href = url;
+    browser.querySelector("iframe").src = url;
+    if (browser.parentElement !== host) host.appendChild(browser);
+    browser.hidden = false;
   }
 
   // Dock: replace the icons when the admin saved a list (null keeps the original dock).
