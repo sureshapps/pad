@@ -140,6 +140,9 @@
   function applyLockscreen(ls) {
     var photo = document.querySelector(".wp:not(.wp--home):not(.wp--subject) img");
     if (ls.wallpaperUrl && photo) {
+      // The photo sits in a <picture>; its AVIF/WebP sources would override src, so drop them.
+      var pic = photo.closest("picture");
+      if (pic) Array.prototype.forEach.call(pic.querySelectorAll("source"), function (src) { src.parentNode.removeChild(src); });
       photo.setAttribute("src", ls.wallpaperUrl);
       photo.removeAttribute("srcset");
     }
