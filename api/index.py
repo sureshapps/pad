@@ -151,6 +151,8 @@ def supabase_request(method, path, body=None, prefer=None):
             return json.loads(raw) if raw else None
     except urllib.error.HTTPError as exc:
         raise ConfigError(f"Supabase returned {exc.code}")
+    except (urllib.error.URLError, OSError):
+        raise ConfigError("Could not reach Supabase")
 
 
 def load_content():
@@ -387,7 +389,14 @@ class handler(BaseHTTPRequestHandler):
 
     def route_request(self, method, parts):
         if parts == ["content"] and method == "GET":
-            return self.send_json(200, load_content())
+            try:
+                return self.send_json(200, load_content())
+            except ConfigError as exc:
+                # Storage is missing or failing: still show the original apps so the
+                # page and admin are usable, and tell logged-in admins why.
+                data = json.loads(json.dumps(DEFAULT_CONTENT))
+                data["warning"] = str(exc) if token_valid(self.cookie_token()) else "Storage is unavailable."
+                return self.send_json(200, data)
 
         if parts == ["session"] and method == "GET":
             return self.send_json(200, {"authenticated": token_valid(self.cookie_token())})
