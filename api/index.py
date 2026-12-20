@@ -72,6 +72,38 @@ DEFAULT_HOME_WIDGETS = {
     "notes": {"show": True},
 }
 
+DEFAULT_STORE_PAGE = {
+    "name": "Fogged",
+    "subtitle": "Travel Photo Map",
+    "getUrl": "https://apps.apple.com/app/apple-store/id6799502565?pt=57180800&ct=pf-get&mt=8",
+    "websiteUrl": "https://fogged.app/?utm_source=portfolio&utm_medium=referral&utm_campaign=fogged&utm_content=store-head",
+    "facts": [
+        {"label": "6 Ratings", "value": "5.0", "sub": ""},
+        {"label": "Released", "value": "2026", "sub": "Oct 1"},
+        {"label": "Releases", "value": "17", "sub": "every 5 days"},
+        {"label": "Downloads", "value": "717", "sub": "all time"},
+        {"label": "Countries", "value": "43", "sub": "with downloads"},
+        {"label": "Peak Rank", "value": "#15", "sub": "Travel · PL"},
+        {"label": "Updated", "value": "11h", "sub": "ago · v1.11.0"},
+        {"label": "Built", "value": "Solo", "sub": ""},
+        {"label": "Language", "value": "EN", "sub": "+ 5 More"},
+    ],
+    "description": [
+        "Your camera roll already knows where you've been. Fogged draws it.",
+        "A world map covered in fog that clears wherever you've taken a photo. Made for travellers who want to see years of trips at a glance, without check-ins, country lists or typing.",
+        "• Trips built automatically from your photos, by date and place",
+        "• Exploration score, countries, cities and travel stats",
+        "• Share cards of your map and journeys for Stories and posts",
+        "Private by design: no account, no server. Your photos never leave your iPhone.",
+    ],
+    "whatsNewMeta": "Version 1.11.0 · Dec 19, 2026",
+    "whatsNew": [
+        "A whole new Year in Review: six stories about your year, from the flags you collected and a passport page of stamps to a departures board of your flights, how far you went from home and the records you set. Each one takes its colors from the flags you visited. Watch them, then save one as a photo or a video, or all of them as one video to share. Every trip gets its own story too.",
+        "A new card to share: New continent. The continent drawn in dots, the country that opened it and its number.",
+        "Plus: a trip's reveal video starts faster, and smaller fixes and improvements.",
+    ],
+}
+
 DEFAULT_CONTENT = json.loads(r'''{
   "apps": [
     {
@@ -206,6 +238,7 @@ def load_content():
         "clock": DEFAULT_CLOCK,
         "dock": DEFAULT_DOCK,
         "homeWidgets": DEFAULT_HOME_WIDGETS,
+        "storePage": DEFAULT_STORE_PAGE,
     }
     for key, value in defaults.items():
         if key not in data:
@@ -416,6 +449,37 @@ def clean_home_widgets(payload):
     }
 
 
+def clean_lines(value, field, max_items, max_len):
+    if not isinstance(value, list) or not 1 <= len(value) <= max_items:
+        raise ValidationError(f"{field} needs 1 to {max_items} lines")
+    return [clean_text(item, field, max_len) for item in value]
+
+
+def clean_store_page(payload):
+    facts = payload.get("facts")
+    if not isinstance(facts, list) or len(facts) != 9:
+        raise ValidationError("facts needs exactly 9 rows")
+    cleaned_facts = []
+    for fact in facts:
+        if not isinstance(fact, dict):
+            raise ValidationError("each fact must be an object")
+        cleaned_facts.append({
+            "label": clean_text(fact.get("label"), "fact label", 30),
+            "value": clean_text(fact.get("value"), "fact value", 20),
+            "sub": clean_text(fact.get("sub"), "fact text", 40, required=False) or "",
+        })
+    return {
+        "name": clean_text(payload.get("name"), "app name", 40),
+        "subtitle": clean_text(payload.get("subtitle"), "subtitle", 60),
+        "getUrl": clean_url(payload.get("getUrl"), "get link"),
+        "websiteUrl": clean_url(payload.get("websiteUrl"), "website link"),
+        "facts": cleaned_facts,
+        "description": clean_lines(payload.get("description"), "description", 12, 400),
+        "whatsNewMeta": clean_text(payload.get("whatsNewMeta"), "version line", 80),
+        "whatsNew": clean_lines(payload.get("whatsNew"), "what's new", 10, 500),
+    }
+
+
 def find_index(items, item_id):
     for i, item in enumerate(items):
         if item["id"] == item_id:
@@ -557,6 +621,13 @@ class handler(BaseHTTPRequestHandler):
             data["lockscreen"] = clean_lockscreen(payload)
             save_content(data)
             return self.send_json(200, data["lockscreen"])
+
+        if parts == ["storepage"] and method == "PUT":
+            payload = self.read_json()
+            data = load_content()
+            data["storePage"] = copy.deepcopy(DEFAULT_STORE_PAGE) if payload.get("reset") else clean_store_page(payload)
+            save_content(data)
+            return self.send_json(200, data["storePage"])
 
         if parts == ["settings"] and method == "PUT":
             payload = self.read_json()

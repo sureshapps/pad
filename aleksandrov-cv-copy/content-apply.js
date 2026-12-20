@@ -15,6 +15,67 @@
     applyClock(c.clock || {});
     applyDock(c.dock || {});
     applyHomeWidgets(c.homeWidgets || {});
+    applyStorePage(c.storePage || {});
+  }
+
+  // The Fogged App Store page (opens from the Fogged tile or card).
+  function applyStorePage(sp) {
+    // The app pages live in <template> elements; the device copies them in when opened.
+    var tpl = document.getElementById("tpl-fogged");
+    var root = tpl && tpl.content ? tpl.content : document;
+    var article = root.querySelector('article.store[aria-labelledby="title-fogged"]');
+    if (!article || !sp.name) return;
+    var setText = function (el, text) { if (el && text) el.textContent = text; };
+    setText(article.querySelector("h1"), sp.name);
+    setText(article.querySelector(".store__subtitle"), sp.subtitle);
+    var get = article.querySelector(".btn-get");
+    if (get && sp.getUrl) get.setAttribute("href", sp.getUrl);
+    var web = article.querySelector(".btn-ghost");
+    if (web && sp.websiteUrl) web.setAttribute("href", sp.websiteUrl);
+
+    var tiles = article.querySelectorAll(".tiles .tile-fact");
+    (sp.facts || []).forEach(function (f, i) {
+      var t = tiles[i];
+      if (!t) return;
+      setText(t.querySelector(".tile-fact__label"), f.label);
+      setText(t.querySelector(".tile-fact__value"), f.value);
+      var sub = t.querySelector(".tile-fact__sub");
+      if (sub && sub.classList.contains("stars")) {
+        var n = Math.max(0, Math.min(5, Math.round(parseFloat(f.value) || 0)));
+        sub.textContent = "★".repeat(n) + "☆".repeat(5 - n);
+        sub.style.setProperty("--r", String(n));
+        sub.setAttribute("aria-label", f.value + " out of 5");
+      } else if (sub) {
+        if (f.sub) sub.textContent = f.sub; else sub.parentNode.removeChild(sub);
+      } else if (f.sub) {
+        var added = document.createElement("span");
+        added.className = "tile-fact__sub";
+        added.textContent = f.sub;
+        t.appendChild(added);
+      }
+    });
+
+    var desc = article.querySelector(".store__desc");
+    if (desc && sp.description && sp.description.length) {
+      desc.innerHTML = "";
+      sp.description.forEach(function (line) {
+        var p = document.createElement("p");
+        if (line.indexOf("• ") === 0) p.className = "store__feat";
+        p.textContent = line;
+        desc.appendChild(p);
+      });
+    }
+
+    setText(article.querySelector(".store__meta"), sp.whatsNewMeta);
+    var clamp = article.querySelector(".clamp");
+    if (clamp && sp.whatsNew && sp.whatsNew.length) {
+      clamp.innerHTML = "";
+      sp.whatsNew.forEach(function (line) {
+        var p = document.createElement("p");
+        p.textContent = line;
+        clamp.appendChild(p);
+      });
+    }
   }
 
   // Clock & date: keep the lock screen and status bar in the chosen format.

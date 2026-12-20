@@ -68,6 +68,7 @@
     <button class="tab" data-tab="clock">Clock &amp; date</button>
     <button class="tab" data-tab="dock">Dock</button>
     <button class="tab" data-tab="widgets">Home widgets</button>
+    <button class="tab" data-tab="storepage">Fogged page</button>
     <button class="tab" data-tab="colors">Colors</button>
   </nav>
 
@@ -255,6 +256,44 @@
     </div>
   </section>
 
+  <!-- FOGGED PAGE -->
+  <section id="tab-storepage" class="tabpane hidden">
+    <div class="card">
+      <h2 style="margin:0 0 6px;font-size:16px">Fogged App Store page</h2>
+      <p class="muted" style="margin:0">The page that opens when you tap Fogged. Screenshots and the Preview section stay as they are.</p>
+      <label for="sp-name">App name</label>
+      <input id="sp-name" maxlength="40">
+      <label for="sp-subtitle">Subtitle</label>
+      <input id="sp-subtitle" maxlength="60">
+      <label for="sp-get">Get button link</label>
+      <input id="sp-get" maxlength="500">
+      <label for="sp-web">Website button link</label>
+      <input id="sp-web" maxlength="500">
+    </div>
+    <div class="card">
+      <h3 style="margin:0 0 6px;font-size:15px">At a glance (9 tiles)</h3>
+      <p class="muted" style="margin:0">Label, big value, and the small text under it. Rating stars are drawn from the value (5.0 = 5 stars).</p>
+      <div id="sp-facts"></div>
+    </div>
+    <div class="card">
+      <label for="sp-desc">Description (one paragraph per line; lines starting with • become bullets)</label>
+      <textarea id="sp-desc" rows="8" style="width:100%"></textarea>
+    </div>
+    <div class="card">
+      <label for="sp-meta">What's New heading line</label>
+      <input id="sp-meta" maxlength="80">
+      <label for="sp-new">What's New text (one paragraph per line)</label>
+      <textarea id="sp-new" rows="6" style="width:100%"></textarea>
+    </div>
+    <div class="card">
+      <div class="row">
+        <button class="primary" type="button" id="sp-save">Save Fogged page</button>
+        <button type="button" id="sp-reset">Reset to original</button>
+      </div>
+      <div id="sp-msg" class="err"></div>
+    </div>
+  </section>
+
   <!-- COLORS -->
   <section id="tab-colors" class="tabpane hidden">
     <div class="card">
@@ -316,7 +355,7 @@
       ? "Storage is not working, so you are seeing the original content and changes cannot be saved yet: " + data.warning
       : "";
     warn.classList.toggle("hidden", !data.warning);
-    renderApps(); renderNotes(); renderBackground(); renderLockscreen(); renderClock(); renderDock(); renderWidgets(); renderColors();
+    renderApps(); renderNotes(); renderBackground(); renderLockscreen(); renderClock(); renderDock(); renderWidgets(); renderStorePage(); renderColors();
   }
 
   function flash(id, text, ok) {
@@ -471,6 +510,65 @@
       await loadContent();
       flash("bg-msg", "Reset to the original image.", true);
     } catch (err) { handleError(err, "bg-msg"); }
+  };
+
+  // ---- fogged app page ----
+  function renderStorePage() {
+    const sp = content.storePage;
+    if (!sp) return;
+    $("sp-name").value = sp.name || "";
+    $("sp-subtitle").value = sp.subtitle || "";
+    $("sp-get").value = sp.getUrl || "";
+    $("sp-web").value = sp.websiteUrl || "";
+    const box = $("sp-facts");
+    box.innerHTML = "";
+    sp.facts.forEach((f) => {
+      const row = document.createElement("div");
+      row.className = "row";
+      row.style.marginTop = "8px";
+      row.innerHTML =
+        `<input class="grow" data-k="label" maxlength="30" placeholder="Label" value="${esc(f.label)}">` +
+        `<input data-k="value" maxlength="20" placeholder="Value" style="width:90px" value="${esc(f.value)}">` +
+        `<input class="grow" data-k="sub" maxlength="40" placeholder="Under value" value="${esc(f.sub || "")}">`;
+      box.appendChild(row);
+    });
+    $("sp-desc").value = sp.description.join("\n");
+    $("sp-meta").value = sp.whatsNewMeta || "";
+    $("sp-new").value = sp.whatsNew.join("\n");
+  }
+
+  function readStorePage() {
+    const lines = (id) => $(id).value.split("\n").map((x) => x.trim()).filter(Boolean);
+    const facts = [...$("sp-facts").children].map((row) => ({
+      label: row.querySelector('[data-k="label"]').value.trim(),
+      value: row.querySelector('[data-k="value"]').value.trim(),
+      sub: row.querySelector('[data-k="sub"]').value.trim(),
+    }));
+    return {
+      name: $("sp-name").value.trim(),
+      subtitle: $("sp-subtitle").value.trim(),
+      getUrl: $("sp-get").value.trim(),
+      websiteUrl: $("sp-web").value.trim(),
+      facts,
+      description: lines("sp-desc"),
+      whatsNewMeta: $("sp-meta").value.trim(),
+      whatsNew: lines("sp-new"),
+    };
+  }
+
+  $("sp-save").onclick = async () => {
+    try {
+      await api("PUT", "/api/storepage", readStorePage());
+      await loadContent();
+      flash("sp-msg", "Saved.", true);
+    } catch (err) { handleError(err, "sp-msg"); }
+  };
+  $("sp-reset").onclick = async () => {
+    try {
+      await api("PUT", "/api/storepage", { reset: true });
+      await loadContent();
+      flash("sp-msg", "Reset to the original page.", true);
+    } catch (err) { handleError(err, "sp-msg"); }
   };
 
   // ---- colors ----
