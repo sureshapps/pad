@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin · aleksandrov-cv-copy</title>
+<style>
+  :root { color-scheme: dark; --bg:#0d0d0f; --panel:#18181b; --line:#2a2a30; --text:#f2f2f4; --muted:#9a9aa3; --accent:#0a84ff; --danger:#ff453a; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 -apple-system, system-ui, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; justify-content:space-between; padding:14px 22px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; font-weight:600; }
+  main { max-width:880px; margin:0 auto; padding:22px; }
+  nav { display:flex; gap:6px; margin-bottom:18px; flex-wrap:wrap; }
+  button, .btn { font:inherit; color:var(--text); background:#2a2a30; border:1px solid var(--line); border-radius:8px; padding:7px 13px; cursor:pointer; }
+  button:hover { background:#34343b; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.danger { color:var(--danger); }
+  button.tab.active { background:var(--text); color:var(--bg); }
+  input, textarea { font:inherit; color:var(--text); background:#0f0f12; border:1px solid var(--line); border-radius:8px; padding:8px 10px; width:100%; }
+  textarea { min-height:90px; resize:vertical; }
+  label { display:block; font-size:12px; color:var(--muted); margin:10px 0 4px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:16px; }
+  .row { display:flex; gap:10px; align-items:center; }
+  .grow { flex:1; min-width:0; }
+  .muted { color:var(--muted); }
+  .list-item { display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--line); }
+  .list-item:last-child { border-bottom:0; }
+  .thumb { width:40px; height:40px; border-radius:9px; object-fit:cover; background:#000; flex:none; }
+  .truncate { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .err { color:var(--danger); min-height:1.4em; margin-top:8px; }
+  .ok { color:#30d158; min-height:1.4em; margin-top:8px; }
+  .swatch-row { display:grid; grid-template-columns: 1fr 1fr; gap:14px; }
+  input[type=color] { width:64px; height:40px; padding:3px; cursor:pointer; }
+  .hidden { display:none !important; }
+  .login { max-width:340px; margin:14vh auto 0; }
+  .preview { width:100%; max-height:220px; object-fit:cover; border-radius:10px; background:#000; margin-top:8px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Page admin</h1>
+  <button id="logout" class="hidden">Log out</button>
+</header>
+
+<section id="login-view" class="login hidden">
+  <div class="card">
+    <h2 style="margin:0 0 12px;font-size:18px">Log in</h2>
+    <form id="login-form">
+      <label for="pw">Password</label>
+      <input id="pw" type="password" autocomplete="current-password" required>
+      <div style="margin-top:14px"><button class="primary" type="submit">Log in</button></div>
+      <div id="login-err" class="err"></div>
+    </form>
+  </div>
+</section>
+
+<main id="admin-view" class="hidden">
+  <nav>
+    <button class="tab" data-tab="apps">Apps</button>
+    <button class="tab" data-tab="notes">Notes</button>
+    <button class="tab" data-tab="background">Background</button>
+    <button class="tab" data-tab="colors">Colors</button>
+  </nav>
+
+  <!-- APPS -->
+  <section id="tab-apps" class="tabpane hidden">
+    <div class="card">
+      <h2 style="margin:0 0 6px;font-size:16px">Add or edit an app</h2>
+      <p class="muted" style="margin:0">Each app is a tile on the home screen.</p>
+      <form id="app-form">
+        <input type="hidden" id="app-id">
+        <label for="app-name">Name</label>
+        <input id="app-name" maxlength="60" required>
+        <label for="app-href">Link (https://… or ./page)</label>
+        <input id="app-href" maxlength="500" required>
+        <label for="app-icon">Icon (image URL or upload below)</label>
+        <input id="app-icon" maxlength="500" required>
+        <div class="row" style="margin-top:8px">
+          <input type="file" id="app-file" accept="image/png,image/jpeg,image/webp,image/gif" class="grow">
+          <button type="button" id="app-upload">Upload icon</button>
+        </div>
+        <div style="margin-top:14px" class="row">
+          <button class="primary" type="submit" id="app-save">Add app</button>
+          <button type="button" id="app-cancel" class="hidden">Cancel edit</button>
+        </div>
+        <div id="app-msg" class="err"></div>
+      </form>
+    </div>
+    <div class="card"><div id="app-list"></div></div>
+  </section>
+
+  <!-- NOTES -->
+  <section id="tab-notes" class="tabpane hidden">
+    <div class="card">
+      <h2 style="margin:0 0 6px;font-size:16px">Add or edit a note</h2>
+      <p class="muted" style="margin:0">The first note in the list is shown on the Notes card of the home screen.</p>
+      <form id="note-form">
+        <input type="hidden" id="note-id">
+        <label for="note-title">Title</label>
+        <input id="note-title" maxlength="120" required>
+        <label for="note-body">Text</label>
+        <textarea id="note-body" maxlength="600" required></textarea>
+        <div style="margin-top:14px" class="row">
+          <button class="primary" type="submit" id="note-save">Add note</button>
+          <button type="button" id="note-cancel" class="hidden">Cancel edit</button>
+        </div>
+        <div id="note-msg" class="err"></div>
+      </form>
+    </div>
+    <div class="card"><div id="note-list"></div></div>
+  </section>
+
+  <!-- BACKGROUND -->
+  <section id="tab-background" class="tabpane hidden">
+    <div class="card">
+      <h2 style="margin:0 0 6px;font-size:16px">Background image</h2>
+      <p class="muted" style="margin:0">The wallpaper shown behind the home screen. Leave empty to use the page's original image.</p>
+      <img id="bg-preview" class="preview" alt="">
+      <label for="bg-url">Image URL</label>
+      <input id="bg-url" maxlength="500" placeholder="https://… or leave empty">
+      <div class="row" style="margin-top:8px">
+        <input type="file" id="bg-file" accept="image/png,image/jpeg,image/webp,image/gif" class="grow">
+        <button type="button" id="bg-upload">Upload</button>
+      </div>
+      <div style="margin-top:14px" class="row">
+        <button class="primary" type="button" id="bg-save">Save background</button>
+        <button type="button" id="bg-reset">Reset to original</button>
+      </div>
+      <div id="bg-msg" class="err"></div>
+    </div>
+  </section>
+
+  <!-- COLORS -->
+  <section id="tab-colors" class="tabpane hidden">
+    <div class="card">
+      <h2 style="margin:0 0 6px;font-size:16px">Colors</h2>
+      <p class="muted" style="margin:0">Page background, main text and accent (links). Reset a color to keep the original.</p>
+      <div class="swatch-row" style="margin-top:14px">
+        <div><label>Background</label><div class="row"><input type="color" id="col-bg"><button type="button" data-reset="col-bg">Reset</button></div></div>
+        <div><label>Text</label><div class="row"><input type="color" id="col-text"><button type="button" data-reset="col-text">Reset</button></div></div>
+        <div><label>Accent (links)</label><div class="row"><input type="color" id="col-accent"><button type="button" data-reset="col-accent">Reset</button></div></div>
+      </div>
+      <div style="margin-top:14px" class="row">
+        <button class="primary" type="button" id="col-save">Save colors</button>
+      </div>
+      <div id="col-msg" class="err"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  let content = null;
+
+  async function api(method, path, body, rawType) {
+    const opts = { method, credentials: "same-origin", headers: {} };
+    if (rawType) { opts.headers["Content-Type"] = rawType; opts.body = body; }
+    else if (body !== undefined) { opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
+    const res = await fetch(path, opts);
+    let data = {};
+    try { data = await res.json(); } catch (_) {}
+    if (!res.ok) {
+      const err = new Error(data.error || ("Request failed (" + res.status + ")"));
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  function show(view) {
+    $("login-view").classList.toggle("hidden", view !== "login");
+    $("admin-view").classList.toggle("hidden", view !== "admin");
+    $("logout").classList.toggle("hidden", view !== "admin");
+  }
+
+  function selectTab(name) {
+    document.querySelectorAll(".tabpane").forEach(p => p.classList.toggle("hidden", p.id !== "tab-" + name));
+    document.querySelectorAll("button.tab").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+    location.hash = name;
+  }
+
+  async function loadContent() {
+    content = await fetch("/api/content", { cache: "no-store" }).then(r => r.json());
+    renderApps(); renderNotes(); renderBackground(); renderColors();
+  }
+
+  function flash(id, text, ok) {
+    const el = $(id);
+    el.textContent = text;
+    el.className = ok ? "ok" : "err";
+    if (ok) setTimeout(() => { if (el.textContent === text) el.textContent = ""; }, 2500);
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+  }
+
+  // ---- apps ----
+  function renderApps() {
+    const list = $("app-list");
+    list.innerHTML = "";
+    if (!content.apps.length) list.innerHTML = '<p class="muted">No apps yet.</p>';
+    content.apps.forEach(app => {
+      const row = document.createElement("div");
+      row.className = "list-item";
+      row.innerHTML = `<img class="thumb" alt="" src="${esc(app.icon)}">
+        <div class="grow"><div><strong>${esc(app.name)}</strong></div>
+        <div class="muted truncate">${esc(app.href)}</div></div>
+        <button data-act="edit">Edit</button><button class="danger" data-act="delete">Delete</button>`;
+      row.querySelector('[data-act="edit"]').onclick = () => editApp(app);
+      row.querySelector('[data-act="delete"]').onclick = () => deleteItem("apps", app.id, app.name, "app-msg");
+      list.appendChild(row);
+    });
+  }
+
+  function editApp(app) {
+    $("app-id").value = app.id;
+    $("app-name").value = app.name;
+    $("app-href").value = app.href;
+    $("app-icon").value = app.icon;
+    $("app-save").textContent = "Save app";
+    $("app-cancel").classList.remove("hidden");
+    $("app-name").focus();
+  }
+
+  function resetAppForm() {
+    $("app-form").reset();
+    $("app-id").value = "";
+    $("app-save").textContent = "Add app";
+    $("app-cancel").classList.add("hidden");
+  }
+
+  $("app-cancel").onclick = resetAppForm;
+  $("app-upload").onclick = () => uploadFile("app-file", url => { $("app-icon").value = url; flash("app-msg", "Icon uploaded.", true); });
+  $("app-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const id = $("app-id").value;
+    const body = { name: $("app-name").value, href: $("app-href").value, icon: $("app-icon").value };
+    try {
+      if (id) await api("PUT", "/api/apps/" + id, body);
+      else await api("POST", "/api/apps", body);
+      await loadContent();
+      resetAppForm();
+      flash("app-msg", "Saved.", true);
+    } catch (err) { handleError(err, "app-msg"); }
+  };
+
+  // ---- notes ----
+  function renderNotes() {
+    const list = $("note-list");
+    list.innerHTML = "";
+    if (!content.notes.length) list.innerHTML = '<p class="muted">No notes yet.</p>';
+    content.notes.forEach((note, i) => {
+      const row = document.createElement("div");
+      row.className = "list-item";
+      row.innerHTML = `<div class="grow"><div><strong>${esc(note.title)}</strong>${i === 0 ? ' <span class="muted">· shown on home</span>' : ""}</div>
+        <div class="muted truncate">${esc(note.body)}</div></div>
+        <button data-act="edit">Edit</button><button class="danger" data-act="delete">Delete</button>`;
+      row.querySelector('[data-act="edit"]').onclick = () => editNote(note);
+      row.querySelector('[data-act="delete"]').onclick = () => deleteItem("notes", note.id, note.title, "note-msg");
+      list.appendChild(row);
+    });
+  }
+
+  function editNote(note) {
+    $("note-id").value = note.id;
+    $("note-title").value = note.title;
+    $("note-body").value = note.body;
+    $("note-save").textContent = "Save note";
+    $("note-cancel").classList.remove("hidden");
+    $("note-title").focus();
+  }
+
+  function resetNoteForm() {
+    $("note-form").reset();
+    $("note-id").value = "";
+    $("note-save").textContent = "Add note";
+    $("note-cancel").classList.add("hidden");
+  }
+
+  $("note-cancel").onclick = resetNoteForm;
+  $("note-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const id = $("note-id").value;
+    const body = { title: $("note-title").value, body: $("note-body").value };
+    try {
+      if (id) await api("PUT", "/api/notes/" + id, body);
+      else await api("POST", "/api/notes", body);
+      await loadContent();
+      resetNoteForm();
+      flash("note-msg", "Saved.", true);
+    } catch (err) { handleError(err, "note-msg"); }
+  };
+
+  // ---- delete (shared) ----
+  async function deleteItem(kind, id, label, msgId) {
+    if (!confirm("Delete \u201C" + label + "\u201D? This cannot be undone.")) return;
+    try {
+      await api("DELETE", "/api/" + kind + "/" + id);
+      await loadContent();
+      flash(msgId, "Deleted.", true);
+    } catch (err) { handleError(err, msgId); }
+  }
+
+  // ---- background ----
+  function renderBackground() {
+    const url = content.background.imageUrl || "";
+    $("bg-url").value = url;
+    const img = $("bg-preview");
+    img.removeAttribute("src");
+    if (url) img.src = url;
+    img.style.display = url ? "block" : "none";
+  }
+
+  $("bg-url").oninput = () => {
+    const v = $("bg-url").value.trim();
+    $("bg-preview").src = v;
+    $("bg-preview").style.display = v ? "block" : "none";
+  };
+  $("bg-upload").onclick = () => uploadFile("bg-file", url => { $("bg-url").value = url; $("bg-url").oninput(); flash("bg-msg", "Image uploaded. Click Save background.", true); });
+  $("bg-save").onclick = async () => {
+    try {
+      await api("PUT", "/api/background", { imageUrl: $("bg-url").value.trim() || null });
+      await loadContent();
+      flash("bg-msg", "Background saved.", true);
+    } catch (err) { handleError(err, "bg-msg"); }
+  };
+  $("bg-reset").onclick = async () => {
+    try {
+      await api("PUT", "/api/background", { imageUrl: null });
+      await loadContent();
+      flash("bg-msg", "Reset to the original image.", true);
+    } catch (err) { handleError(err, "bg-msg"); }
+  };
+
+  // ---- colors ----
+  function renderColors() {
+    const c = content.colors;
+    $("col-bg").value = c.background || "#000000";
+    $("col-text").value = c.text || "#ffffff";
+    $("col-accent").value = c.accent || "#0a84ff";
+    colorState.bg = c.background; colorState.text = c.text; colorState.accent = c.accent;
+  }
+  const colorState = {};
+  const colorKeys = { "col-bg": "bg", "col-text": "text", "col-accent": "accent" };
+  document.querySelectorAll("[data-reset]").forEach(btn => btn.onclick = () => {
+    const key = colorKeys[btn.dataset.reset];
+    colorState[key] = null;
+    $(btn.dataset.reset).value = { bg: "#000000", text: "#ffffff", accent: "#0a84ff" }[key];
+    flash("col-msg", "Reset (not saved yet). Click Save colors.", true);
+  });
+  Object.keys(colorKeys).forEach(id => $(id).oninput = () => { colorState[colorKeys[id]] = $(id).value; });
+  $("col-save").onclick = async () => {
+    const body = {
+      background: colorState.bg !== undefined ? colorState.bg : content.colors.background,
+      text: colorState.text !== undefined ? colorState.text : content.colors.text,
+      accent: colorState.accent !== undefined ? colorState.accent : content.colors.accent,
+    };
+    try {
+      await api("PUT", "/api/colors", body);
+      await loadContent();
+      flash("col-msg", "Colors saved.", true);
+    } catch (err) { handleError(err, "col-msg"); }
+  };
+
+  // ---- shared ----
+  async function uploadFile(inputId, done) {
+    const file = $(inputId).files[0];
+    if (!file) return;
+    try {
+      const res = await api("POST", "/api/upload", file, file.type);
+      done(res.url);
+    } catch (err) { handleError(err, inputId === "app-file" ? "app-msg" : "bg-msg"); }
+  }
+
+  function handleError(err, msgId) {
+    if (err.status === 401) { show("login"); $("login-err").textContent = "Your session ended. Log in again."; return; }
+    flash(msgId, err.message, false);
+  }
+
+  document.querySelectorAll("button.tab").forEach(b => b.onclick = () => selectTab(b.dataset.tab));
+  $("logout").onclick = async () => { await api("POST", "/api/logout", {}); show("login"); };
+
+  $("login-form").onsubmit = async (e) => {
+    e.preventDefault();
+    $("login-err").textContent = "";
+    try {
+      await api("POST", "/api/login", { password: $("pw").value });
+      $("pw").value = "";
+      show("admin");
+      await loadContent();
+      selectTab(location.hash.slice(1) || "apps");
+    } catch (err) {
+      $("login-err").textContent = err.status === 401 ? "Wrong password." : err.message;
+    }
+  };
+
+  (async () => {
+    const session = await api("GET", "/api/session").catch(() => ({ authenticated: false }));
+    if (session.authenticated) {
+      show("admin");
+      await loadContent();
+      selectTab(location.hash.slice(1) || "apps");
+    } else {
+      show("login");
+    }
+  })();
+})();
+</script>
+</body>
+</html>
