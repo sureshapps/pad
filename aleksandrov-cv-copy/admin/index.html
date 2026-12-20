@@ -58,6 +58,7 @@
 </section>
 
 <main id="admin-view" class="hidden">
+  <div id="warn" class="err hidden" style="margin-bottom:12px"></div>
   <nav>
     <button class="tab" data-tab="apps">Apps</button>
     <button class="tab" data-tab="notes">Notes</button>
@@ -184,7 +185,16 @@
   }
 
   async function loadContent() {
-    content = await fetch("/api/content", { cache: "no-store" }).then(r => r.json());
+    const data = await fetch("/api/content", { cache: "no-store" }).then(r => r.json());
+    if (!data || !Array.isArray(data.apps) || !Array.isArray(data.notes)) {
+      throw new Error((data && data.error) || "Could not load content.");
+    }
+    content = data;
+    const warn = $("warn");
+    warn.textContent = data.warning
+      ? "Storage is not working, so you are seeing the original content and changes cannot be saved yet: " + data.warning
+      : "";
+    warn.classList.toggle("hidden", !data.warning);
     renderApps(); renderNotes(); renderBackground(); renderColors();
   }
 
@@ -193,6 +203,11 @@
     el.textContent = text;
     el.className = ok ? "ok" : "err";
     if (ok) setTimeout(() => { if (el.textContent === text) el.textContent = ""; }, 2500);
+  }
+
+  // The admin lives at /admin/, so "./x" paths from the content must point at the site root.
+  function siteUrl(u) {
+    return u && u.startsWith("./") ? "/" + u.slice(2) : u;
   }
 
   function esc(s) {
@@ -207,7 +222,7 @@
     content.apps.forEach(app => {
       const row = document.createElement("div");
       row.className = "list-item";
-      row.innerHTML = `<img class="thumb" alt="" src="${esc(app.icon)}">
+      row.innerHTML = `<img class="thumb" alt="" src="${esc(siteUrl(app.icon))}">
         <div class="grow"><div><strong>${esc(app.name)}</strong></div>
         <div class="muted truncate">${esc(app.href)}</div></div>
         <button data-act="edit">Edit</button><button class="danger" data-act="delete">Delete</button>`;
