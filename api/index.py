@@ -23,6 +23,7 @@ Local development (backend/dev_server.py) uses the same code with a JSON file
 and a local uploads folder instead, and defaults for the password and secret.
 """
 
+import copy
 import hashlib
 import hmac
 import json
@@ -53,6 +54,33 @@ MAX_JSON = 64 * 1024
 MAX_UPLOAD = 4 * 1024 * 1024  # Vercel function request bodies are limited to 4.5 MB
 SESSION_TTL = 12 * 3600
 IMAGE_TYPES = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif"}
+
+DEFAULT_LOCKSCREEN = {
+    "wallpaperUrl": None,
+    "widget": {
+        "enabled": True,
+        "appName": "Fogged",
+        "version": "1.11.0",
+        "status": "Live on the App Store",
+        "stage": 3,
+        "ago": "22h",
+        "icon": "./_astro/icon.BpYLWYV1_ZgLria.webp",
+    },
+}
+
+DEFAULT_CLOCK = {"showClock": True, "showDate": True, "hour24": True, "dateStyle": "long"}
+DEFAULT_DOCK = {"items": None}  # None = the page's original dock
+DEFAULT_HOME_WIDGETS = {
+    "live": {"show": True},
+    "notes": {"show": True},
+    "rings": {
+        "show": True,
+        "ship": {"value": 1, "goal": 4},
+        "code": {"value": 242, "goal": 600},
+        "grow": {"value": 133, "goal": 100},
+    },
+    "screenTime": {"show": True, "total": "8h 58m"},
+}
 
 DEFAULT_CONTENT = json.loads(r'''{
   "apps": [
@@ -150,12 +178,23 @@ def supabase_request(method, path, body=None, prefer=None):
             raw = resp.read().decode("utf-8")
             return json.loads(raw) if raw else None
     except urllib.error.HTTPError as exc:
-        raise ConfigError(f"Supabase returned {exc.code}")
+        detail = ""
+        try:
+            raw = exc.read().decode("utf-8", "replace")
+            try:
+                info = json.loads(raw)
+                detail = str(info.get("message") or info.get("hint") or info.get("error") or raw)
+            except ValueError:
+                detail = raw
+            detail = detail.strip()[:200]
+        except Exception:
+            pass
+        raise ConfigError(f"Supabase returned {exc.code}" + (f": {detail}" if detail else ""))
     except (urllib.error.URLError, OSError):
         raise ConfigError("Could not reach Supabase")
 
 
-def load_content():
+def _load_raw():
     if SUPABASE_URL:
         if not SUPABASE_KEY:
             raise ConfigError("SUPABASE_SERVICE_KEY is not set")
@@ -168,6 +207,20 @@ def load_content():
     if LOCAL_DATA.exists():
         return json.loads(LOCAL_DATA.read_text(encoding="utf-8"))
     return json.loads(json.dumps(DEFAULT_CONTENT))
+
+
+def load_content():
+    data = _load_raw()
+    defaults = {
+        "lockscreen": DEFAULT_LOCKSCREEN,
+        "clock": DEFAULT_CLOCK,
+        "dock": DEFAULT_DOCK,
+        "homeWidgets": DEFAULT_HOME_WIDGETS,
+    }
+    for key, value in defaults.items():
+        if key not in data:
+            data[key] = copy.deepcopy(value)
+    return data
 
 
 def save_content(data):
@@ -292,6 +345,101 @@ def note_from_payload(payload, existing_id=None):
         "title": clean_text(payload.get("title"), "title", 120),
         "body": clean_text(payload.get("body"), "body", 600),
     }
+
+
+def clean_lockscreen(payload):
+    widget = payload.get("widget")
+    if not isinstance(widget, dict):
+        raise ValidationError("widget must be an object")
+    enabled = widget.get("enabled", True)
+    if not isinstance(enabled, bool):
+        raise ValidationError("widget enabled must be true or false")
+    stage = widget.get("stage", 3)
+    if isinstance(stage, bool) or not isinstance(stage, int) or not 0 <= stage <= 3:
+        raise ValidationError("stage must be 0, 1, 2 or 3")
+    return {
+        "wallpaperUrl": clean_url(payload.get("wallpaperUrl"), "wallpaper", required=False),
+        "widget": {
+            "enabled": enabled,
+            "appName": clean_text(widget.get("appName"), "app name", 40),
+            "version": clean_text(widget.get("version"), "version", 20, required=False) or "",
+            "status": clean_text(widget.get("status"), "status", 60),
+            "stage": stage,
+            "ago": clean_text(widget.get("ago"), "time", 10),
+            "icon": clean_url(widget.get("icon"), "widget icon"),
+        },
+    }
+
+
+def clean_bool(value, field):
+    if not isinstance(value, bool):
+        raise ValidationError(f"{field} must be true or false")
+    return value
+
+
+def clean_clock(payload):
+    style = payload.get("dateStyle")
+    if style not in ("long", "short", "numeric"):
+        raise ValidationError("dateStyle must be long, short or numeric")
+    return {
+        "showClock": clean_bool(payload.get("showClock"), "showClock"),
+        "showDate": clean_bool(payload.get("showDate"), "showDate"),
+        "hour24": clean_bool(payload.get("hour24"), "hour24"),
+        "dateStyle": style,
+    }
+
+
+def clean_link(value, field):
+    text = clean_text(value, field, 500)
+    if text.startswith("mailto:") and re.match(r"^mailto:[^\s@<>]+@[^\s@<>]+$", text):
+        return text
+    return clean_url(text, field)
+
+
+def clean_dock(payload):
+    items = payload.get("items")
+    if items is None:
+        return {"items": None}
+    if not isinstance(items, list) or len(items) > 8:
+        raise ValidationError("dock needs a list of up to 8 items")
+    cleaned = []
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValidationError("each dock item must be an object")
+        cleaned.append({
+            "id": uuid.uuid4().hex[:8],
+            "name": clean_text(item.get("name"), "dock name", 30),
+            "url": clean_link(item.get("url"), "dock link"),
+            "icon": clean_url(item.get("icon"), "dock icon"),
+        })
+    return {"items": cleaned}
+
+
+def clean_count(value, field):
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 9999:
+        raise ValidationError(f"{field} must be a whole number from 0 to 9999")
+    return value
+
+
+def clean_home_widgets(payload):
+    rings = payload.get("rings") or {}
+    st = payload.get("screenTime") or {}
+    out = {
+        "live": {"show": clean_bool((payload.get("live") or {}).get("show"), "live widget")},
+        "notes": {"show": clean_bool((payload.get("notes") or {}).get("show"), "notes widget")},
+        "rings": {"show": clean_bool(rings.get("show"), "activity widget")},
+        "screenTime": {
+            "show": clean_bool(st.get("show"), "screen time widget"),
+            "total": clean_text(st.get("total"), "screen time", 20),
+        },
+    }
+    for key in ("ship", "code", "grow"):
+        row = rings.get(key) or {}
+        out["rings"][key] = {
+            "value": clean_count(row.get("value"), f"{key} value"),
+            "goal": clean_count(row.get("goal"), f"{key} goal"),
+        }
+    return out
 
 
 def find_index(items, item_id):
@@ -428,6 +576,25 @@ class handler(BaseHTTPRequestHandler):
             data["background"] = {"imageUrl": clean_url(payload.get("imageUrl"), "image", required=False)}
             save_content(data)
             return self.send_json(200, data["background"])
+
+        if parts == ["lockscreen"] and method == "PUT":
+            payload = self.read_json()
+            data = load_content()
+            data["lockscreen"] = clean_lockscreen(payload)
+            save_content(data)
+            return self.send_json(200, data["lockscreen"])
+
+        if parts == ["settings"] and method == "PUT":
+            payload = self.read_json()
+            allowed = {"clock": clean_clock, "dock": clean_dock, "homeWidgets": clean_home_widgets}
+            if not any(k in payload for k in allowed):
+                raise ValidationError("Send clock, dock or homeWidgets")
+            data = load_content()
+            for key, clean in allowed.items():
+                if key in payload:
+                    data[key] = clean(payload[key] or {})
+            save_content(data)
+            return self.send_json(200, {k: data[k] for k in allowed})
 
         if parts == ["colors"] and method == "PUT":
             payload = self.read_json()
