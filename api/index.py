@@ -15,8 +15,8 @@ Routes (all under /api, rewritten here by vercel.json):
 Production needs these environment variables (set in Vercel):
   ADMIN_PASSWORD          admin password (required)
   SESSION_SECRET          long random string used to sign login cookies (required)
-  KV_REST_API_URL         Upstash Redis REST URL (from the Vercel Marketplace integration)
-  KV_REST_API_TOKEN       Upstash Redis REST token
+  SUPABASE_URL            Supabase project URL, e.g. https://xyz.supabase.co
+  SUPABASE_SERVICE_KEY    Supabase service_role key (server-only, never expose it)
   BLOB_READ_WRITE_TOKEN   Vercel Blob token (for uploaded images)
 
 Local development (backend/dev_server.py) uses the same code with a JSON file
@@ -39,15 +39,16 @@ from urllib.parse import parse_qs, unquote, urlparse
 ON_VERCEL = bool(os.environ.get("VERCEL"))
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD") or (None if ON_VERCEL else "helloadmin")
 SESSION_SECRET = os.environ.get("SESSION_SECRET") or (None if ON_VERCEL else "dev-only-secret")
-KV_URL = os.environ.get("KV_REST_API_URL")
-KV_TOKEN = os.environ.get("KV_REST_API_TOKEN")
+SUPABASE_URL = (os.environ.get("SUPABASE_URL") or "").rstrip("/") or None
+SUPABASE_KEY = os.environ.get("SUPABASE_SERVICE_KEY")
 BLOB_TOKEN = os.environ.get("BLOB_READ_WRITE_TOKEN")
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCAL_DATA = ROOT / "backend" / "data" / "content.json"
 LOCAL_UPLOADS = ROOT / "backend" / "uploads"
 
-CONTENT_KEY = "cv:content"
+CONTENT_ROW_ID = "content"
+CONTENT_TABLE = "cv_content"
 MAX_JSON = 64 * 1024
 MAX_UPLOAD = 4 * 1024 * 1024  # Vercel function request bodies are limited to 4.5 MB
 SESSION_TTL = 12 * 3600
@@ -133,38 +134,53 @@ class ConfigError(Exception):
     pass
 
 
-# ---------- storage ----------
-def kv_command(command):
-    req = urllib.request.Request(
-        KV_URL,
-        data=json.dumps(command).encode("utf-8"),
-        headers={"Authorization": f"Bearer {KV_TOKEN}", "Content-Type": "application/json"},
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=10) as resp:
-        body = json.loads(resp.read().decode("utf-8"))
-    if "error" in body:
-        raise ConfigError("Storage error")
-    return body
+# ---------- storage (Supabase Postgres via its REST API) ----------
+def supabase_request(method, path, body=None, prefer=None):
+    headers = {
+        "apikey": SUPABASE_KEY,
+        "Authorization": f"Bearer {SUPABASE_KEY}",
+        "Content-Type": "application/json",
+    }
+    if prefer:
+        headers["Prefer"] = prefer
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    req = urllib.request.Request(f"{SUPABASE_URL}/rest/v1/{path}", data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            raw = resp.read().decode("utf-8")
+            return json.loads(raw) if raw else None
+    except urllib.error.HTTPError as exc:
+        raise ConfigError(f"Supabase returned {exc.code}")
 
 
 def load_content():
-    if KV_URL:
-        raw = kv_command(["GET", CONTENT_KEY]).get("result")
-        return json.loads(raw) if raw else json.loads(json.dumps(DEFAULT_CONTENT))
+    if SUPABASE_URL:
+        if not SUPABASE_KEY:
+            raise ConfigError("SUPABASE_SERVICE_KEY is not set")
+        rows = supabase_request("GET", f"{CONTENT_TABLE}?id=eq.{CONTENT_ROW_ID}&select=data")
+        if rows:
+            return rows[0]["data"]
+        return json.loads(json.dumps(DEFAULT_CONTENT))
     if ON_VERCEL:
-        raise ConfigError("KV_REST_API_URL is not set")
+        raise ConfigError("SUPABASE_URL is not set")
     if LOCAL_DATA.exists():
         return json.loads(LOCAL_DATA.read_text(encoding="utf-8"))
     return json.loads(json.dumps(DEFAULT_CONTENT))
 
 
 def save_content(data):
-    if KV_URL:
-        kv_command(["SET", CONTENT_KEY, json.dumps(data, ensure_ascii=False)])
+    if SUPABASE_URL:
+        if not SUPABASE_KEY:
+            raise ConfigError("SUPABASE_SERVICE_KEY is not set")
+        supabase_request(
+            "POST",
+            f"{CONTENT_TABLE}?on_conflict=id",
+            body=[{"id": CONTENT_ROW_ID, "data": data}],
+            prefer="resolution=merge-duplicates,return=minimal",
+        )
         return
     if ON_VERCEL:
-        raise ConfigError("KV_REST_API_URL is not set")
+        raise ConfigError("SUPABASE_URL is not set")
     LOCAL_DATA.parent.mkdir(parents=True, exist_ok=True)
     LOCAL_DATA.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
